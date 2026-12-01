@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {BarChart,Bar,LineChart,Line,XAxis,YAxis,Tooltip,Legend,ResponsiveContainer} from 'recharts';
 import {api,inr,useLoad,Form,Table} from './ui.jsx';
-const API_BASE='https://accounting-inovice-server.vercel.app';
+const API_BASE=import.meta.env.VITE_API_URL||'https://accounting-inovice-server.vercel.app';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CSS='<style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6px;text-align:left}</style>';
 async function openDoc(build){const w=window.open('');w.document.write('Loading…');
