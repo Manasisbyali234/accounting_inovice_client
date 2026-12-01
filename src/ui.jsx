@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import * as XLSX from 'xlsx';
 export const inr=n=>'₹'+(+n||0).toLocaleString('en-IN');
-const BASE=import.meta.env.VITE_API_URL||'';
+const BASE='https://accounting-inovice-server.vercel.app';
 export async function api(path,method='GET',body,form){
  const h={Authorization:'Bearer '+localStorage.token};if(body&&!form)h['Content-Type']='application/json';
  const r=await fetch(BASE+'/api'+path,{method,headers:h,body:form?body:body&&JSON.stringify(body)});

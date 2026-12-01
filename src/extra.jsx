@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {BarChart,Bar,LineChart,Line,XAxis,YAxis,Tooltip,Legend,ResponsiveContainer} from 'recharts';
 import {api,inr,useLoad,Form,Table} from './ui.jsx';
+const API_BASE='https://accounting-inovice-server.vercel.app';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CSS='<style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6px;text-align:left}</style>';
 async function openDoc(build){const w=window.open('');w.document.write('Loading…');
@@ -125,7 +126,7 @@ function PlacementPicker({tplFile,pl,onChange}){
  return(
   <div ref={ref} style={{position:'relative',userSelect:'none',cursor:dragging?'grabbing':'default',border:'1px solid #d1d5db',borderRadius:6,overflow:'hidden',marginBottom:10}}
    onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}>
-   <iframe src={tplFile} style={{width:'100%',height:Math.round(pdfSize.h*scale),display:'block',pointerEvents:'none',border:'none'}}/>
+   <iframe src={API_BASE+'/api/sales-entry/template/file'} style={{width:'100%',height:Math.round(pdfSize.h*scale),display:'block',pointerEvents:'none',border:'none'}}/>
    {pins.map(pin=>{
     const{left,top}=toScreen(pin.x,pin.y);
     return(
@@ -182,7 +183,7 @@ export function SalesEntry(){
   }catch(x){setErr(x.message)}finally{setBusy(false)}};
 
 
- const dl=url=>{const a=document.createElement('a');a.href=url;a.download='';a.click()};
+ const dl=url=>{const a=document.createElement('a');a.href=API_BASE+url;a.download='';a.click()};
  const inp=(label,key,min,max)=>(
   <label style={{display:'flex',flexDirection:'column',fontSize:12,gap:2,minWidth:90}}>
    {label}
@@ -215,7 +216,7 @@ export function SalesEntry(){
     <div className="card" style={{marginBottom:14}}>
      <div className="card-label">Step 1 — Upload Invoice Template (PDF)</div>
      {tpl
-      ?<p>✅ Template active: <a href={tpl.file} target="_blank">view</a> &nbsp; Next invoice: <b>{tpl.prefix}/{tpl.year}-{String((tpl.counter||0)+1).padStart(4,'0')}</b> &nbsp; Generated so far: <b>{tpl.counter}</b></p>
+      ?<p>✅ Template active: <a href={API_BASE+'/api/sales-entry/template/file'} target="_blank">view</a> &nbsp; Next invoice: <b>{tpl.prefix}/{tpl.year}-{String((tpl.counter||0)+1).padStart(4,'0')}</b> &nbsp; Generated so far: <b>{tpl.counter}</b></p>
       :<p>⚠️ No template uploaded yet. Upload your invoice PDF below.</p>}
      <form onSubmit={uploadTpl} style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',marginTop:8}}>
       <input name="file" type="file" accept="application/pdf" required/>
@@ -278,9 +279,9 @@ export function SalesEntry(){
      <div className="card" style={{marginBottom:14}}>
       <div className="card-label">Preview — {preview.invoiceNumber} &nbsp;<span style={{fontWeight:400,fontSize:13}}>{fmtDate(preview.invoiceDate)}</span></div>
       <p style={{fontSize:12,color:'#374151',margin:'0 0 8px'}}>Invoice No, Date and Signature are embedded in the PDF below.</p>
-      <iframe src={preview.file+'?t='+Date.now()} style={{width:'100%',height:700,border:'1px solid #d1d5db',borderRadius:6}}/>
+      <iframe src={API_BASE+'/api/sales-entry/invoice-file/'+preview.id+'?t='+Date.now()} style={{width:'100%',height:700,border:'1px solid #d1d5db',borderRadius:6}}/>
       <div style={{marginTop:8,display:'flex',gap:8}}>
-       <button className="p" onClick={()=>dl(preview.file)}>⬇ Download PDF</button>
+       <button className="p" onClick={()=>dl('/api/sales-entry/invoice-file/'+preview.id)}>⬇ Download PDF</button>
        <button onClick={()=>setPreview(null)}>Close</button>
       </div>
      </div>
@@ -295,7 +296,7 @@ export function SalesEntry(){
         <td>{i.invoiceNumber}</td>
         <td>{fmtDate(i.invoiceDate)}</td>
         <td>{i.createdBy?.name||'—'}</td>
-        <td><a href={'/uploads/'+i.file} target="_blank">view</a> &nbsp;<button onClick={()=>dl('/uploads/'+i.file)}>⬇</button></td>
+        <td><a href={API_BASE+'/api/sales-entry/invoice-file/'+i._id} target="_blank">view</a> &nbsp;<button onClick={()=>dl('/api/sales-entry/invoice-file/'+i._id)}>⬇</button></td>
        </tr>))}
       </tbody></table></div>
      :<p>No invoices generated yet.</p>}
@@ -322,7 +323,7 @@ export function SalesEntry(){
           <tr key={r.id}>
            <td>{r.invoiceNumber}</td>
            <td>{fmtDate(r.invoiceDate)}</td>
-           <td><a href={r.file} target="_blank">view</a> &nbsp;<button onClick={()=>dl(r.file)}>⬇</button></td>
+           <td><a href={API_BASE+'/api/sales-entry/invoice-file/'+r.id} target="_blank">view</a> &nbsp;<button onClick={()=>dl('/api/sales-entry/invoice-file/'+r.id)}>⬇</button></td>
           </tr>))}
          </tbody></table>
         </div>
@@ -340,7 +341,7 @@ export function SalesEntry(){
         <td>{i.invoiceNumber}</td>
         <td>{fmtDate(i.invoiceDate)}</td>
         <td>{i.createdBy?.name||'—'}</td>
-        <td><a href={'/uploads/'+i.file} target="_blank">view</a> &nbsp;<button onClick={()=>dl('/uploads/'+i.file)}>⬇</button></td>
+        <td><a href={API_BASE+'/api/sales-entry/invoice-file/'+i._id} target="_blank">view</a> &nbsp;<button onClick={()=>dl('/api/sales-entry/invoice-file/'+i._id)}>⬇</button></td>
        </tr>))}
       </tbody></table></div>
      :<p>No invoices generated yet.</p>}
