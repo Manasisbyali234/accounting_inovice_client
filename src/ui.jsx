@@ -1,9 +1,10 @@
 import React,{useEffect,useState} from 'react';
 import * as XLSX from 'xlsx';
 export const inr=n=>'₹'+(+n||0).toLocaleString('en-IN');
+const BASE=import.meta.env.VITE_API_URL||'';
 export async function api(path,method='GET',body,form){
  const h={Authorization:'Bearer '+localStorage.token};if(body&&!form)h['Content-Type']='application/json';
- const r=await fetch('/api'+path,{method,headers:h,body:form?body:body&&JSON.stringify(body)});
+ const r=await fetch(BASE+'/api'+path,{method,headers:h,body:form?body:body&&JSON.stringify(body)});
  if(r.status===401){localStorage.clear();window.location.reload();throw new Error('Session expired, please login again')}
  const text=await r.text();const d=text?JSON.parse(text):{};
  if(!r.ok)throw new Error(d.error||'Error');return d}
