@@ -281,16 +281,65 @@ h3{font-size:15px;font-weight:600;margin:16px 0 10px;color:var(--text)}
 
 /* ── Mobile ────────────────────────────────────────────────── */
 .ham-btn{display:none;background:none;border:none;font-size:20px;cursor:pointer;padding:4px 8px;color:var(--text)}
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:199}
+
 @media(max-width:768px){
-  .sidebar{transform:translateX(-100%);transition:transform .2s}
+  /* Sidebar */
+  .sidebar{transform:translateX(-100%);transition:transform .25s ease}
   .sidebar.open{transform:translateX(0)}
+  .sidebar-overlay.open{display:block}
   .main-wrap{margin-left:0}
   .ham-btn{display:block}
-  main{padding:14px}
-  .topbar{padding:0 14px}
+
+  /* Topbar */
+  .topbar{padding:0 12px}
+  .topbar-user span{display:none}
+
+  /* Main content */
+  main{padding:12px}
+
+  /* Stat cards — 2 columns on mobile */
+  .cards{grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+  .card{padding:12px 14px}
+  .card b{font-size:15px}
+
+  /* Forms — stack vertically */
+  form{flex-direction:column;gap:8px;padding:12px}
+  form input,form select,form textarea{width:100%;min-width:unset;box-sizing:border-box}
+  form button.p{width:100%;margin-top:4px}
+
+  /* Sub-tabs — scrollable */
+  .sub-tabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .sub-tabs button{white-space:nowrap;flex-shrink:0;padding:8px 14px;font-size:13px}
+
+  /* Tables — horizontal scroll */
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{min-width:500px}
+  th,td{padding:8px 10px;font-size:12.5px}
+  td button,td a{padding:3px 7px;font-size:11px;margin-bottom:2px}
+
+  /* Table toolbar */
+  .table-toolbar{flex-wrap:wrap;gap:6px}
+  .table-toolbar button{font-size:11.5px;padding:5px 10px}
+
+  /* Grid2 (charts) */
+  .grid2{grid-template-columns:1fr}
+
+  /* Reports filter row */
+  .report-filters{display:flex;flex-direction:column;gap:8px}
+  .report-filters select,.report-filters input{width:100%;min-width:unset}
+
+  /* Bank section */
+  h3{font-size:14px;margin:12px 0 8px}
+
+  /* Login */
   .login-brand{display:none}
-  .login-form-side{width:100%;box-shadow:none;background:#f0f2f8}
-  .login-box{padding:0 24px}
+  .login-form-side{width:100%;background:#f0f2f8}
+  .login-box{padding:24px 20px;border-radius:12px;margin:16px}
+  .login-box h2{font-size:22px}
+
+  /* SalesEntry placement grid */
+  .placement-grid{grid-template-columns:1fr!important}
 }
 
 @media print{

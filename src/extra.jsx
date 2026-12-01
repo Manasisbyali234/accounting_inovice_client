@@ -59,10 +59,13 @@ export function Reports(){const[t,setT]=useState('trial'),[acc,setAcc]=useState(
    <Table rows={d.map(i=>({invoice:i.number,customer:i.party?.name,mobile:i.party?.mobile,due:i.dueDate?.slice(0,10),balance:i.total-i.paid}))}/>
    {d.map(i=><a key={i._id} style={{display:'block'}} target="_blank" href={'https://wa.me/91'+(i.party?.mobile||'').replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(`Reminder: invoice ${i.number}, balance Rs ${i.total-i.paid}`)}>WhatsApp {i.party?.name}</a>)}</>;
   else b=<Table rows={Array.isArray(d)?d:[]}/>}
- return <><select value={t} onChange={e=>setT(e.target.value)}>{[['trial','Trial Balance'],['pl','Profit & Loss'],['bs','Balance Sheet'],['cashflow','Cash Flow'],['sales','Sales outstanding'],['purchase','Purchase outstanding'],['cust','Customer balances'],['supp','Supplier balances'],['ledger','Account ledger / Bank & Cash book'],['recon','Bank reconciliation'],['reminders','Payment reminders']].map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
-  {' '}From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/> To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/>
+ return <><div className="report-filters" style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:14,alignItems:'center'}}>
+  <select value={t} onChange={e=>setT(e.target.value)}>{[['trial','Trial Balance'],['pl','Profit & Loss'],['bs','Balance Sheet'],['cashflow','Cash Flow'],['sales','Sales outstanding'],['purchase','Purchase outstanding'],['cust','Customer balances'],['supp','Supplier balances'],['ledger','Account ledger / Bank & Cash book'],['recon','Bank reconciliation'],['reminders','Payment reminders']].map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
+  <input type="date" value={from} onChange={e=>setFrom(e.target.value)} placeholder="From"/>
+  <input type="date" value={to} onChange={e=>setTo(e.target.value)} placeholder="To"/>
   {['ledger','recon'].includes(t)&&<select value={acc} onChange={e=>setAcc(e.target.value)}><option value="">Account</option>{lbl(accs)}</select>}
-  <select value={party} onChange={e=>setParty(e.target.value)}><option value="">All customers/suppliers</option>{lbl(parties)}</select>{b}</>}
+  <select value={party} onChange={e=>setParty(e.target.value)}><option value="">All customers/suppliers</option>{lbl(parties)}</select>
+ </div>{b}</>}
 
 export function Admin(){const[n,setN]=useState(0),R=()=>setN(n+1),users=useLoad('/users',n),logs=useLoad('/logs',n),st=useLoad('/settings',n);
  const sig=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{await api('/signature','PUT',{data:r.result});alert('Signature saved')}catch(x){alert(x.message)}};r.readAsDataURL(f)};
@@ -231,7 +234,7 @@ export function SalesEntry(){
        A4: width=595 pt, height=842 pt. X increases →, Y increases ↑ from bottom-left.
       </p>
       <PlacementPicker tplFile={tpl.file} pl={pl} onChange={setPl}/>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:10,marginBottom:10}}>
+      <div className="placement-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:10,marginBottom:10}}>
        <fieldset style={{border:'2px solid #2563eb',borderRadius:6,padding:'8px 10px',margin:0}}>
         <legend style={{fontSize:11,fontWeight:700,color:'#2563eb',padding:'0 4px'}}>① Invoice No. row Y</legend>
         {inp('Y (baseline)','numY',0,1200)}

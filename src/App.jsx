@@ -276,6 +276,7 @@ export default function App(){
   const initials=(user.name||user.email||'U').slice(0,2).toUpperCase();
   return(
     <div className="app-shell">
+      <div className={`sidebar-overlay${sideOpen?' open':''}`} onClick={()=>setSideOpen(false)}/>
       <aside className={`sidebar${sideOpen?' open':''}`}>
         <div className="sidebar-logo"><span>📒</span>Accounting</div>
         <nav className="sidebar-nav">
