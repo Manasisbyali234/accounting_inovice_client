@@ -83,26 +83,36 @@ export function Admin(){const[n,setN]=useState(0),R=()=>setN(n+1),users=useLoad(
 // Visual placement picker: renders template PDF page in an iframe, overlays draggable pins for each field.
 // PDF pts → screen px: pdfW=595pt rendered at iframeW px → scale = iframeW/595.
 // pdf-lib Y is from bottom; iframe/screen Y is from top → screenY = (pdfH - pdfY) * scale.
-function PlacementPicker({tplFile,pl,onChange}){
- const[pdfSize,setPdfSize]=useState({w:595,h:842});
- const[dragging,setDragging]=useState(null); // {field, offX, offY}
+function PlacementPicker({pl,onChange}){
+ const[pdfSize]=useState({w:595,h:842});
+ const[dragging,setDragging]=useState(null);
+ const[blobUrl,setBlobUrl]=useState(null);
  const ref=React.useRef();
  const iW=ref.current?.offsetWidth||700;
  const scale=iW/pdfSize.w;
 
- // Convert pdf-pt coords → overlay px
+ useEffect(()=>{
+  let url;
+  fetch(API_BASE+'/api/sales-entry/template/file',{headers:{Authorization:'Bearer '+localStorage.token}})
+   .then(r=>{if(!r.ok)throw new Error('fetch failed');return r.blob()})
+   .then(b=>{url=URL.createObjectURL(b);setBlobUrl(url);})
+   .catch(()=>{});
+  return()=>{if(url)URL.revokeObjectURL(url);};
+ },[]);
+
  const toScreen=(px,py)=>({left:px*scale,top:(pdfSize.h-py)*scale});
- // Convert overlay px → pdf-pt
  const toPdf=(sx,sy)=>({x:Math.round(sx/scale),y:Math.round(pdfSize.h-sy/scale)});
 
  const rowH=pl.rowHeight||16;
- const colonX=pl.colonX??(pl.valueX-20);
+ const labelX=pl.labelX??(pl.valueX-120);
+ const colonX=pl.colonX??(pl.valueX-8);
  const pins=[
   {field:'numY',  label:'① Inv.No row',  color:'#2563eb', x:pl.valueX, y:pl.numY},
   {field:'dateY', label:'② Date row',    color:'#16a34a', x:pl.valueX, y:pl.numY-rowH},
+  {field:'labelX',label:'Label X',        color:'#0891b2', x:labelX,    y:pl.numY-rowH/2},
   {field:'colonX',label:'Colon (:)',      color:'#b45309', x:colonX,    y:pl.numY-rowH/2},
   {field:'valueX',label:'Value X',        color:'#dc2626', x:pl.valueX, y:pl.numY-rowH/2},
-  {field:'sigPos',label:'Signature',      color:'#9333ea', x:pl.sigX,   y:pl.sigY},
+  {field:'sigPos',label:'(Authorised Signatory) label',color:'#9333ea', x:pl.sigX, y:pl.sigY},
  ];
 
  const onMouseDown=(e,field)=>{
@@ -117,6 +127,7 @@ function PlacementPicker({tplFile,pl,onChange}){
   const{x,y}=toPdf(sx,sy);
   if(dragging.field==='numY') onChange({...pl,numY:y,dateY:y-(pl.rowHeight||16)});
   else if(dragging.field==='dateY') onChange({...pl,dateY:y,rowHeight:Math.round(pl.numY-y)});
+  else if(dragging.field==='labelX') onChange({...pl,labelX:x});
   else if(dragging.field==='colonX') onChange({...pl,colonX:x});
   else if(dragging.field==='valueX') onChange({...pl,valueX:x,numX:x,dateX:x});
   else if(dragging.field==='sigPos') onChange({...pl,sigX:x,sigY:y});
@@ -126,7 +137,9 @@ function PlacementPicker({tplFile,pl,onChange}){
  return(
   <div ref={ref} style={{position:'relative',userSelect:'none',cursor:dragging?'grabbing':'default',border:'1px solid #d1d5db',borderRadius:6,overflow:'hidden',marginBottom:10}}
    onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}>
-   <iframe src={API_BASE+'/api/sales-entry/template/file'} style={{width:'100%',height:Math.round(pdfSize.h*scale),display:'block',pointerEvents:'none',border:'none'}}/>
+   {blobUrl
+    ?<iframe src={blobUrl+'#toolbar=0'} style={{width:'100%',height:Math.round(pdfSize.h*scale),display:'block',pointerEvents:'none',border:'none'}}/>
+    :<div style={{height:Math.round(pdfSize.h*scale),display:'flex',alignItems:'center',justifyContent:'center',color:'#6b7280',fontSize:13}}>Loading template…</div>}
    {pins.map(pin=>{
     const{left,top}=toScreen(pin.x,pin.y);
     return(
@@ -151,9 +164,10 @@ export function SalesEntry(){
  const[tpl,setTpl]=useState(undefined),[n,setN]=useState(0),[preview,setPreview]=useState(null),[busy,setBusy]=useState(false),[err,setErr]=useState('');
  const[pl,setPl]=useState(null);
  const[bulkFile,setBulkFile]=useState(null),[bulkResults,setBulkResults]=useState([]);
- const invoices=useLoad('/sales-entry/invoices',n);
+ const[previewBlob,setPreviewBlob]=useState(null);
+ const invoices=useLoad('/sales-entry/generated',n);
 
- const DEFAULTS={numY:710,dateY:694,rowHeight:16,colonX:400,valueX:420,numX:420,dateX:420,sigX:62,sigY:468,sigW:200,sigH:30};
+ const DEFAULTS={numY:710,dateY:694,rowHeight:16,labelX:300,colonX:418,valueX:428,numX:428,dateX:428,sigX:62,sigY:468,sigW:200,sigH:30};
  useEffect(()=>{api('/sales-entry/template').then(t=>{setTpl(t);if(t?.placement){const p=t.placement;setPl({...DEFAULTS,...p,dateY:p.dateY??p.numY-(p.rowHeight||16)})}else if(t){setPl(DEFAULTS);}}).catch(()=>setTpl(null))},[n]);
 
  const uploadTpl=async e=>{
@@ -164,13 +178,21 @@ export function SalesEntry(){
   try{
    await api('/sales-entry/template/placement','PUT',pl);
    setBusy(true);setErr('');
-   const r=await api('/sales-entry/generate','POST');setPreview(r);setN(x=>x+1);
+   const r=await api('/sales-entry/generate','POST');setPreview(r);await loadPreviewBlob(r.id);setN(x=>x+1);
   }catch(x){setErr(x.message)}finally{setBusy(false)}};
+
+ const loadPreviewBlob=async id=>{
+  const res=await fetch(API_BASE+'/api/sales-entry/invoice-file/'+id,{headers:{Authorization:'Bearer '+localStorage.token}});
+  if(!res.ok)throw new Error('Failed to load preview');
+  const blob=await res.blob();
+  if(previewBlob)URL.revokeObjectURL(previewBlob);
+  setPreviewBlob(URL.createObjectURL(blob));
+ };
 
  const generate=async()=>{
   if(!confirm('Generate next invoice?'))return;
   setBusy(true);setErr('');
-  try{const r=await api('/sales-entry/generate','POST');setPreview(r);setN(x=>x+1)}catch(x){setErr(x.message)}finally{setBusy(false)}};
+  try{const r=await api('/sales-entry/generate','POST');setPreview(r);await loadPreviewBlob(r.id);setN(x=>x+1)}catch(x){setErr(x.message)}finally{setBusy(false)}};
 
  const generateBulk=async()=>{
   if(!bulkFile)return;
@@ -183,7 +205,7 @@ export function SalesEntry(){
   }catch(x){setErr(x.message)}finally{setBusy(false)}};
 
 
- const dl=url=>{const a=document.createElement('a');a.href=API_BASE+url;a.download='';a.click()};
+ const dl=url=>{const a=document.createElement('a');a.href=API_BASE+url+(url.includes('?')?'&':'?')+'dl=1';a.target='_blank';a.click()};
  const inp=(label,key,min,max)=>(
   <label style={{display:'flex',flexDirection:'column',fontSize:12,gap:2,minWidth:90}}>
    {label}
@@ -248,6 +270,10 @@ export function SalesEntry(){
         <legend style={{fontSize:11,fontWeight:700,color:'#6b7280',padding:'0 4px'}}>Row height (pt)</legend>
         {inp('Row height','rowHeight',4,60)}
        </fieldset>
+       <fieldset style={{border:'2px solid #0891b2',borderRadius:6,padding:'8px 10px',margin:0,background:'#ecfeff'}}>
+        <legend style={{fontSize:11,fontWeight:700,color:'#0891b2',padding:'0 4px'}}>Label column X</legend>
+        {inp('X','labelX',0,1000)}
+       </fieldset>
        <fieldset style={{border:'2px solid #b45309',borderRadius:6,padding:'8px 10px',margin:0,background:'#fffbeb'}}>
         <legend style={{fontSize:11,fontWeight:700,color:'#b45309',padding:'0 4px'}}>Colon (:) column X</legend>
         {inp('X','colonX',0,1000)}
@@ -257,7 +283,7 @@ export function SalesEntry(){
         {inp('X','valueX',0,1000)}
        </fieldset>
        <fieldset style={{border:'2px solid #9333ea',borderRadius:6,padding:'8px 10px',margin:0,gridColumn:'span 2'}}>
-        <legend style={{fontSize:11,fontWeight:700,color:'#9333ea',padding:'0 4px'}}>🟣 Signature</legend>
+        <legend style={{fontSize:11,fontWeight:700,color:'#9333ea',padding:'0 4px'}}>🟣 (Authorised Signatory) label position</legend>
         <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
          {inp('X','sigX',0,1000)}{inp('Y','sigY',0,1200)}{inp('W','sigW',40,300)}{inp('H','sigH',20,150)}
         </div>
@@ -279,10 +305,10 @@ export function SalesEntry(){
      <div className="card" style={{marginBottom:14}}>
       <div className="card-label">Preview — {preview.invoiceNumber} &nbsp;<span style={{fontWeight:400,fontSize:13}}>{fmtDate(preview.invoiceDate)}</span></div>
       <p style={{fontSize:12,color:'#374151',margin:'0 0 8px'}}>Invoice No, Date and Signature are embedded in the PDF below.</p>
-      <iframe src={API_BASE+'/api/sales-entry/invoice-file/'+preview.id+'?t='+Date.now()} style={{width:'100%',height:700,border:'1px solid #d1d5db',borderRadius:6}}/>
+      <iframe src={previewBlob||''} style={{width:'100%',height:700,border:'1px solid #d1d5db',borderRadius:6}}/>
       <div style={{marginTop:8,display:'flex',gap:8}}>
        <button className="p" onClick={()=>dl('/api/sales-entry/invoice-file/'+preview.id)}>⬇ Download PDF</button>
-       <button onClick={()=>setPreview(null)}>Close</button>
+       <button onClick={()=>{setPreview(null);if(previewBlob)URL.revokeObjectURL(previewBlob);setPreviewBlob(null);}}>Close</button>
       </div>
      </div>
     )}
