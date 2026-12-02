@@ -167,7 +167,7 @@ export function SalesEntry(){
  const[previewBlob,setPreviewBlob]=useState(null);
  const invoices=useLoad('/sales-entry/generated',n);
 
- const DEFAULTS={numY:710,dateY:694,rowHeight:16,labelX:300,colonX:418,valueX:428,numX:428,dateX:428,sigX:62,sigY:468,sigW:200,sigH:30};
+ const DEFAULTS={numY:705.75,dateY:693.75,rowHeight:12,labelX:307,colonX:420.95,valueX:432,numX:432,dateX:432,sigX:52,sigY:443,sigW:200,sigH:30};
  useEffect(()=>{api('/sales-entry/template').then(t=>{setTpl(t);if(t?.placement){const p=t.placement;setPl({...DEFAULTS,...p,dateY:p.dateY??p.numY-(p.rowHeight||16)})}else if(t){setPl(DEFAULTS);}}).catch(()=>setTpl(null))},[n]);
 
  const uploadTpl=async e=>{
@@ -177,9 +177,12 @@ export function SalesEntry(){
  const savePlacement=async()=>{
   try{
    await api('/sales-entry/template/placement','PUT',pl);
-   setBusy(true);setErr('');
-   const r=await api('/sales-entry/generate','POST');setPreview(r);await loadPreviewBlob(r.id);setN(x=>x+1);
-  }catch(x){setErr(x.message)}finally{setBusy(false)}};
+   setErr('');alert('Placement saved.');
+  }catch(x){setErr(x.message)}};
+
+ const testInvoice=async()=>{
+  setBusy(true);setErr('');
+  try{const r=await api('/sales-entry/generate','POST');setPreview(r);await loadPreviewBlob(r.id);setN(x=>x+1)}catch(x){setErr(x.message)}finally{setBusy(false)}};
 
  const loadPreviewBlob=async id=>{
   const res=await fetch(API_BASE+'/api/sales-entry/invoice-file/'+id,{headers:{Authorization:'Bearer '+localStorage.token}});
@@ -214,6 +217,7 @@ export function SalesEntry(){
      const v=+e.target.value;
      if(key==='numY') setPl(p=>({...p,numY:v,dateY:v-(p.rowHeight||16)}));
      else if(key==='rowHeight') setPl(p=>({...p,rowHeight:v,dateY:p.numY-v}));
+     else if(key==='valueX') setPl(p=>({...p,valueX:v,numX:v,dateX:v}));
      else setPl(p=>({...p,[key]:v}));
     }}
     style={{width:72,padding:'2px 4px'}}/>
@@ -289,7 +293,8 @@ export function SalesEntry(){
         </div>
        </fieldset>
       </div>
-      <button className="p" onClick={savePlacement} disabled={busy}>💾 Save Placement &amp; Generate Test Invoice</button>
+      <button className="p" onClick={savePlacement}>💾 Save Placement</button>
+      <button className="p" onClick={testInvoice} disabled={busy} style={{marginLeft:8}}>🧪 Generate Test Invoice</button>
       {err&&<span className="err" style={{marginLeft:10}}>{err}</span>}
      </div>
     )}
