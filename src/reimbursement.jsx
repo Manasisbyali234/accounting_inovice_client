@@ -143,89 +143,127 @@ function buildBillHTML(bill,settings){
   const sgst=bill.items.reduce((t,r)=>t+r.sgst,0);
   const igst=bill.items.reduce((t,r)=>t+r.igst,0);
   const grand=sub+cgst+sgst+igst+(+bill.otherCharges||0);
-  const rows=bill.items.map((r,i)=>`
+  const billDate=bill.billDate?.slice?.(0,10)||new Date().toISOString().slice(0,10);
+  const coName=esc(settings.company||bill.companyName||'');
+  const coAddr=esc(settings.address||'');
+  const coGstin=esc(settings.gstin||'');
+  const sigName=esc(bill.signedBy||'Authorised Signatory');
+  const sigDate=esc(bill.updatedAt?new Date(bill.updatedAt).toLocaleDateString('en-IN'):'');
+  const itemRows=bill.items.map((r,i)=>`
     <tr>
-      <td style="text-align:center">${i+1}</td>
+      <td class="c">${i+1}</td>
       <td>${esc(r.category)}</td>
       <td>${esc(r.particulars)}</td>
-      <td style="text-align:center">${r.qty}</td>
-      <td style="text-align:right">${(+r.rate).toFixed(2)}</td>
-      <td style="text-align:right">${(+r.amount).toFixed(2)}</td>
-      <td style="text-align:center">${r.gstPct}%</td>
-      <td style="text-align:right">${(+r.cgst).toFixed(2)}</td>
-      <td style="text-align:right">${(+r.sgst).toFixed(2)}</td>
-      <td style="text-align:right">${(+r.igst).toFixed(2)}</td>
-      <td style="text-align:right;font-weight:600">${(+r.total).toFixed(2)}</td>
+      <td class="c">${r.qty}</td>
+      <td class="r">${(+r.rate).toFixed(2)}</td>
+      <td class="r">${(+r.amount).toFixed(2)}</td>
+      <td class="c">${r.gstPct}%</td>
+      <td class="r">${(+r.cgst).toFixed(2)}</td>
+      <td class="r">${(+r.sgst).toFixed(2)}</td>
+      <td class="r">${(+r.igst).toFixed(2)}</td>
+      <td class="r b">${(+r.total).toFixed(2)}</td>
     </tr>`).join('');
-  const sig=`
-    <div style="font-size:11px;line-height:1.6;text-align:left">
-      <div>Chidanand Mudkavi</div>
-      <div>2026.11.02 13:48:49</div>
-      <div>+05&#39;30&#39;</div>
-    </div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Reimbursement Bill ${esc(bill.billNumber)}</title>
 <style>
+@page{size:A4 portrait;margin:15mm 12mm}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;font-size:12px;color:#111;padding:24px}
-.header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1e3a5f;padding-bottom:10px;margin-bottom:10px}
-.co-name{font-size:18px;font-weight:700;color:#1e3a5f}
-.co-sub{font-size:11px;color:#555;margin-top:2px}
-.title{font-size:15px;font-weight:700;color:#1e3a5f;text-align:center;border:2px solid #1e3a5f;padding:4px 18px;border-radius:4px}
-.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin-bottom:10px;border:1px solid #ccc;padding:8px 12px;border-radius:4px}
-.meta-row{display:flex;gap:6px;font-size:12px}
-.meta-label{font-weight:600;min-width:110px;color:#374151}
-table{width:100%;border-collapse:collapse;margin-bottom:10px}
-th,td{border:1px solid #aaa;padding:5px 7px;font-size:11px}
-thead tr{background:#1e3a5f;color:#fff}
-tfoot tr{background:#f0f4ff;font-weight:700}
-.totals{width:300px;margin-left:auto;border-collapse:collapse;margin-bottom:10px}
-.totals td{border:1px solid #ccc;padding:4px 10px;font-size:12px}
+body{font-family:Arial,sans-serif;font-size:11px;color:#111}
+.invoice{border:1.5px solid #222;padding:0}
+/* Header */
+.hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #222;padding:10px 14px}
+.co-name{font-size:16px;font-weight:700;letter-spacing:.3px}
+.co-sub{font-size:10px;color:#333;margin-top:2px}
+.bill-title{font-size:14px;font-weight:700;border:2px solid #222;padding:5px 16px;text-align:center;letter-spacing:1px}
+/* Info grid */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #222}
+.info-col{padding:8px 12px}
+.info-col+.info-col{border-left:1px solid #222}
+.info-row{display:flex;gap:4px;margin-bottom:3px;font-size:11px}
+.lbl{font-weight:700;min-width:108px;color:#222}
+/* Table */
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #888;padding:4px 6px;font-size:10px}
+thead th{background:#1e3a5f;color:#fff;font-size:10px;white-space:nowrap}
+.c{text-align:center}.r{text-align:right}.b{font-weight:700}
+/* Totals */
+.totals-wrap{display:flex;justify-content:flex-end;border-top:1px solid #222}
+.totals{border-collapse:collapse;min-width:240px}
+.totals td{border:1px solid #aaa;padding:4px 10px;font-size:11px}
 .totals .grand{background:#1e3a5f;color:#fff;font-weight:700}
-.words{border:1px solid #ccc;padding:6px 10px;font-size:12px;margin-bottom:14px;border-radius:4px}
-.footer{display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;border-top:1px solid #ccc;padding-top:10px}
+/* Words */
+.words{border-top:1px solid #222;padding:6px 12px;font-size:11px}
+/* Footer */
+.footer{display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #222;padding:8px 14px;margin-top:4px}
 .sig-box{text-align:center;min-width:180px}
-.sig-label{font-size:11px;color:#555;margin-top:4px;border-top:1px solid #555;padding-top:4px}
-@media print{body{padding:10px}}
+.sig-line{border-top:1px solid #555;margin-top:28px;padding-top:4px;font-size:10px;color:#333}
+@media print{@page{size:A4 portrait;margin:15mm 12mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
-<div class="header">
+<div class="invoice">
+
+<div class="hdr">
   <div>
-    <div class="co-name">${esc(settings.company||bill.companyName||'Company Name')}</div>
-    <div class="co-sub">${esc(settings.address||bill.vendorAddress||'')}</div>
-    <div class="co-sub">GSTIN: ${esc(settings.gstin||bill.gstin||'')}</div>
+    <div class="co-name">${coName}</div>
+    ${coAddr?`<div class="co-sub">${coAddr}</div>`:''}
+    ${coGstin?`<div class="co-sub">GSTIN: ${coGstin}</div>`:''}
   </div>
-  <div class="title">REIMBURSEMENT BILL</div>
+  <div class="bill-title">REIMBURSEMENT BILL</div>
 </div>
-<div class="meta">
-  <div class="meta-row"><span class="meta-label">Bill Number:</span><span>${esc(bill.billNumber)}</span></div>
-  <div class="meta-row"><span class="meta-label">Bill Date:</span><span>${esc(bill.billDate?.slice?.(0,10)||new Date().toISOString().slice(0,10))}</span></div>
-  <div class="meta-row"><span class="meta-label">Vendor Name:</span><span>${esc(bill.vendorName)}</span></div>
-  <div class="meta-row"><span class="meta-label">Reference No:</span><span>${esc(bill.referenceNumber)}</span></div>
-  <div class="meta-row"><span class="meta-label">Vendor Address:</span><span>${esc(bill.vendorAddress)}</span></div>
-  <div class="meta-row"><span class="meta-label">Billing Period:</span><span>${esc(bill.billingPeriod)}</span></div>
-  <div class="meta-row"><span class="meta-label">GSTIN:</span><span>${esc(bill.gstin)}</span></div>
-  <div class="meta-row"><span class="meta-label">Department:</span><span>${esc(bill.department)}</span></div>
-  <div class="meta-row"><span class="meta-label">Contact:</span><span>${esc(bill.contactNumber)}</span></div>
-  <div class="meta-row"><span class="meta-label">Description:</span><span>${esc(bill.description)}</span></div>
+
+<div class="info-grid">
+  <div class="info-col">
+    <div class="info-row"><span class="lbl">Bill Number:</span><span>${esc(bill.billNumber)}</span></div>
+    <div class="info-row"><span class="lbl">Bill Date:</span><span>${billDate}</span></div>
+    <div class="info-row"><span class="lbl">Vendor Name:</span><span>${esc(bill.vendorName)}</span></div>
+    <div class="info-row"><span class="lbl">Vendor Address:</span><span>${esc(bill.vendorAddress)}</span></div>
+    <div class="info-row"><span class="lbl">GSTIN:</span><span>${esc(bill.gstin)}</span></div>
+    <div class="info-row"><span class="lbl">Contact:</span><span>${esc(bill.contactNumber)}</span></div>
+  </div>
+  <div class="info-col">
+    <div class="info-row"><span class="lbl">Reference No:</span><span>${esc(bill.referenceNumber)}</span></div>
+    <div class="info-row"><span class="lbl">Billing Period:</span><span>${esc(bill.billingPeriod)}</span></div>
+    <div class="info-row"><span class="lbl">Department:</span><span>${esc(bill.department)}</span></div>
+    <div class="info-row"><span class="lbl">Description:</span><span>${esc(bill.description)}</span></div>
+  </div>
 </div>
+
 <table>
-  <thead><tr><th>#</th><th>Expense Category</th><th>Particulars</th><th>Qty</th><th>Rate</th><th>Amount</th><th>GST%</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th></tr></thead>
-  <tbody>${rows}</tbody>
+  <thead><tr>
+    <th style="width:28px">#</th>
+    <th style="width:18%">Expense Category</th>
+    <th>Particulars</th>
+    <th style="width:32px">Qty</th>
+    <th style="width:52px">Rate</th>
+    <th style="width:58px">Amount</th>
+    <th style="width:38px">GST%</th>
+    <th style="width:52px">CGST</th>
+    <th style="width:52px">SGST</th>
+    <th style="width:52px">IGST</th>
+    <th style="width:62px">Total</th>
+  </tr></thead>
+  <tbody>${itemRows}</tbody>
 </table>
-<table class="totals">
-  <tr><td>Subtotal</td><td style="text-align:right">₹${sub.toFixed(2)}</td></tr>
-  <tr><td>CGST</td><td style="text-align:right">₹${cgst.toFixed(2)}</td></tr>
-  <tr><td>SGST</td><td style="text-align:right">₹${sgst.toFixed(2)}</td></tr>
-  <tr><td>IGST</td><td style="text-align:right">₹${igst.toFixed(2)}</td></tr>
-  ${bill.otherCharges?`<tr><td>Other Charges</td><td style="text-align:right">₹${(+bill.otherCharges).toFixed(2)}</td></tr>`:''}
-  <tr class="grand"><td>Grand Total</td><td style="text-align:right">₹${grand.toFixed(2)}</td></tr>
-</table>
+
+<div class="totals-wrap">
+  <table class="totals">
+    <tr><td>Subtotal</td><td class="r">&#8377;${sub.toFixed(2)}</td></tr>
+    <tr><td>CGST</td><td class="r">&#8377;${cgst.toFixed(2)}</td></tr>
+    <tr><td>SGST</td><td class="r">&#8377;${sgst.toFixed(2)}</td></tr>
+    <tr><td>IGST</td><td class="r">&#8377;${igst.toFixed(2)}</td></tr>
+    ${bill.otherCharges?`<tr><td>Other Charges</td><td class="r">&#8377;${(+bill.otherCharges).toFixed(2)}</td></tr>`:''}
+    <tr class="grand"><td>Grand Total</td><td class="r">&#8377;${grand.toFixed(2)}</td></tr>
+  </table>
+</div>
+
 <div class="words"><b>Amount in Words:</b> ${esc(numWords(grand))}</div>
+
 <div class="footer">
-  <div style="font-size:11px;color:#555">Generated by Accounting System</div>
+  <div style="font-size:10px;color:#555">Generated by Accounting System</div>
   <div class="sig-box">
-    ${sig}
-    <div class="sig-label">Authorised Signatory — Admin</div>
+    ${sigDate?`<div style="font-size:10px;color:#444;margin-bottom:2px">${sigDate}</div>`:''}
+    <div class="sig-line">${sigName}<br/>Authorised Signatory</div>
   </div>
+</div>
+
 </div>
 </body></html>`;
 }
