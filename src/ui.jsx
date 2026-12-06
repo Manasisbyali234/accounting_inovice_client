@@ -6,8 +6,9 @@ export async function api(path,method='GET',body,form){
  const h={Authorization:'Bearer '+localStorage.token};if(body&&!form)h['Content-Type']='application/json';
  const r=await fetch(BASE+'/api'+path,{method,headers:h,body:form?body:body&&JSON.stringify(body)});
  if(r.status===401){localStorage.clear();window.location.reload();throw new Error('Session expired, please login again')}
- const text=await r.text();const d=text?JSON.parse(text):{};
- if(!r.ok)throw new Error(d.error||'Error');return d}
+ const ct=r.headers.get('content-type')||'';
+ const d=ct.includes('application/json')?await r.json():{};
+ if(!r.ok)throw new Error(d.error||`Server error (${r.status})`);return d}
 export const today=()=>new Date().toISOString().slice(0,10);
 export function useLoad(path,dep=0){const[d,set]=useState([]);useEffect(()=>{api(path).then(set).catch(()=>{})},[path,dep]);return d}
 export function Form({fields,onSubmit,label='Save',children}){

@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {BarChart,Bar,LineChart,Line,XAxis,YAxis,Tooltip,Legend,ResponsiveContainer} from 'recharts';
 import {api,inr,useLoad,Form,Table} from './ui.jsx';
+import {PaymentVouchers} from './vouchers.jsx';
 const API_BASE=import.meta.env.VITE_API_URL||'https://accounting-inovice-server.vercel.app';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CSS='<style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6px;text-align:left}</style>';
@@ -20,11 +21,22 @@ const printVoucher=v=>openDoc(async()=>{const s=await api('/settings');
  <table><tr><th>Account</th><th>Party</th><th>Debit</th><th>Credit</th></tr>${v.lines.map(l=>`<tr><td>${esc(l.account?.name)}</td><td>${esc(l.party?.name)}</td><td>${l.debit?inr(l.debit):''}</td><td>${l.credit?inr(l.credit):''}</td></tr>`).join('')}</table>
  <br><br><table style="border:0"><tr><td style="border:0">Prepared by</td><td style="border:0">Authorised by</td><td style="border:0">Received by</td></tr></table>`});
 
-export function Vouchers(){const[type,setType]=useState(''),[n,setN]=useState(0),rows=useLoad('/vouchers?type='+type,n);
+export function Vouchers(){
+ const[tab,setTab]=useState('payment');
+ const[type,setType]=useState(''),[n,setN]=useState(0),rows=useLoad('/vouchers?type='+type,n);
  const rev=async v=>{if(confirm('Reverse '+v.voucherNo+'?'))try{await api(`/entries/${v._id}/reverse`,'POST');setN(n+1)}catch(e){alert(e.message)}};
- return <><select value={type} onChange={e=>setType(e.target.value)}><option value="">All vouchers</option>{['sales','purchase','receipt','payment','expense','refund','transfer','reversal'].map(t=><option key={t}>{t}</option>)}</select>
-  <Table rows={Array.isArray(rows)?rows.map(v=>({...v,date:v.date?.slice(0,10),amount:v.lines.reduce((t,l)=>t+l.debit,0)})):[]} cols={['voucherNo','date','voucherType','ref','amount']}
-   actions={v=><><button onClick={()=>printVoucher(v)}>Print</button>{['expense','transfer'].includes(v.voucherType)&&<button onClick={()=>rev(v)}>Reverse</button>}</>}/></>}
+ return <>
+  <div className="sub-tabs" style={{marginBottom:14}}>
+   <button className={tab==='payment'?'on':''} onClick={()=>setTab('payment')}>💳 Payment Vouchers</button>
+   <button className={tab==='journal'?'on':''} onClick={()=>setTab('journal')}>📒 Journal / Accounting Entries</button>
+  </div>
+  {tab==='payment'&&<PaymentVouchers/>}
+  {tab==='journal'&&<>
+   <select value={type} onChange={e=>setType(e.target.value)}><option value="">All vouchers</option>{['sales','purchase','receipt','payment','expense','refund','transfer','reversal'].map(t=><option key={t}>{t}</option>)}</select>
+   <Table rows={Array.isArray(rows)?rows.map(v=>({...v,date:v.date?.slice(0,10),amount:v.lines.reduce((t,l)=>t+l.debit,0)})):[]} cols={['voucherNo','date','voucherType','ref','amount']}
+    actions={v=><><button onClick={()=>printVoucher(v)}>Print</button>{['expense','transfer'].includes(v.voucherType)&&<button onClick={()=>rev(v)}>Reverse</button>}</>}/>
+  </>}
+ </>}
 
 export function Items(){const[n,setN]=useState(0),R=()=>setN(n+1),rows=useLoad('/items',n);
  return <><h3>Product / Service master</h3><Form onSubmit={async v=>{await api('/items','POST',v);R()}} fields={[{name:'kind',label:'Kind',options:['product','service']},{name:'name',label:'Name'},{name:'code',label:'Code',req:false},
@@ -165,7 +177,10 @@ export function SalesEntry(){
  const[pl,setPl]=useState(null);
  const[bulkFile,setBulkFile]=useState(null),[bulkResults,setBulkResults]=useState([]);
  const[previewBlob,setPreviewBlob]=useState(null);
+ const[manualErr,setManualErr]=useState(''),[manualOk,setManualOk]=useState('');
  const invoices=useLoad('/sales-entry/generated',n);
+ const parties=useLoad('/parties?type=customer',n);
+ const banks=[...useLoad('/accounts?group=bank',n),...useLoad('/accounts?group=cash',n)];
 
  const DEFAULTS={numY:705.75,dateY:693.75,rowHeight:12,labelX:307,colonX:420.95,valueX:432,numX:432,dateX:432,sigX:52,sigY:443,sigW:200,sigH:30};
  useEffect(()=>{api('/sales-entry/template').then(t=>{setTpl(t);if(t?.placement){const p=t.placement;setPl({...DEFAULTS,...p,dateY:p.dateY??p.numY-(p.rowHeight||16)})}else if(t){setPl(DEFAULTS);}}).catch(()=>setTpl(null))},[n]);
@@ -234,6 +249,7 @@ export function SalesEntry(){
    <div className="sub-tabs" style={{marginBottom:14}}>
     <button className={tab==='single'?'on':''} onClick={()=>setTab('single')}>⚡ Single Invoice</button>
     <button className={tab==='bulk'?'on':''} onClick={()=>setTab('bulk')}>📄 Bulk Upload</button>
+    <button className={tab==='manual'?'on':''} onClick={()=>setTab('manual')}>✏️ Manual Entry</button>
    </div>
 
    {/* ── SINGLE INVOICE TAB ── */}
@@ -331,6 +347,36 @@ export function SalesEntry(){
        </tr>))}
       </tbody></table></div>
      :<p>No invoices generated yet.</p>}
+   </>}
+
+   {/* ── MANUAL ENTRY TAB ── */}
+   {tab==='manual'&&<>
+    <div className="card" style={{marginBottom:14}}>
+     <div className="card-label">Manual Sales Invoice Entry</div>
+     <Form label="Save Invoice" onSubmit={async v=>{
+      setManualErr('');setManualOk('');
+      if(v.qty&&v.rate){v.amount=v.qty*v.rate;if(!v.tax)v.tax=v.amount*(+v.gstRate||0)/100}
+      if(!v.amount)throw new Error('Enter amount or qty & rate');
+      const f=new FormData();Object.entries({...v,kind:'sales'}).forEach(([k,x])=>f.append(k,x));
+      await api('/invoices','POST',f,true);
+      setManualOk('Invoice saved successfully!');setN(x=>x+1);
+     }} fields={[
+      {name:'party',label:'Customer',options:parties.map?.(p=>({value:p._id,label:p.name}))||[]},
+      {name:'salesType',label:'Sales type',options:['product','service','reimbursement']},
+      {name:'number',label:'Invoice No'},
+      {name:'date',label:'Date',type:'date'},
+      {name:'dueDate',label:'Due date',type:'date',req:false},
+      {name:'qty',label:'Qty',type:'number',req:false},
+      {name:'rate',label:'Rate',type:'number',req:false},
+      {name:'gstRate',label:'GST %',type:'number',req:false},
+      {name:'amount',label:'Amount (or qty×rate)',type:'number',req:false},
+      {name:'tax',label:'GST amount',type:'number',req:false},
+      {name:'description',label:'Description',req:false},
+     ]}>
+      {manualOk&&<p style={{color:'#16a34a',margin:'4px 0'}}>{manualOk}</p>}
+      {manualErr&&<p className="err">{manualErr}</p>}
+     </Form>
+    </div>
    </>}
 
    {/* ── BULK UPLOAD TAB ── */}
