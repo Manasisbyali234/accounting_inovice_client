@@ -26,12 +26,10 @@ function toWords(amt){
   return s+' Only';
 }
 
-const MODAL_STYLE={position:'fixed',inset:0,background:'rgba(0,0,0,.45)',zIndex:1000,display:'flex',alignItems:'flex-start',justifyContent:'center',overflowY:'auto',padding:'24px 12px'};
-const BOX={background:'#fff',borderRadius:10,padding:28,width:'100%',maxWidth:680,boxShadow:'0 8px 32px rgba(0,0,0,.18)'};
 const ROW={display:'flex',gap:12,flexWrap:'wrap',marginBottom:12};
 const FLD={display:'flex',flexDirection:'column',gap:4,flex:1,minWidth:180};
 const LBL={fontSize:12,fontWeight:600,color:'#374151'};
-const INP={padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:14,width:'100%',boxSizing:'border-box'};
+const INP={padding:'8px 12px',border:'1px solid #d1d5db',borderRadius:6,fontSize:14,width:'100%',boxSizing:'border-box',background:'#fff'};
 const SEC={background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:8,padding:'14px 16px',marginBottom:12};
 
 function Field({label,children}){return <div style={FLD}><label style={LBL}>{label}</label>{children}</div>;}
@@ -116,14 +114,92 @@ function OtherFields({v,set}){
   </div>;
 }
 
-const EMPTY={paidTo:'',debitAccount:'',towards:'',date:today(),amount:'',amountInWords:'',paymentType:'cash',notes:''};
+const EMPTY={paidTo:'',debitAccount:'',towards:'',date:today(),amount:'',amountInWords:'',paymentType:'cash',notes:'',receiverPhone:''};
 
-function VoucherModal({initial,onSave,onClose}){
+function SignaturePad({value,onChange}){
+  const canvasRef=React.useRef();
+  const drawing=React.useRef(false);
+  const[hasContent,setHasContent]=React.useState(!!value);
+  const dpr=window.devicePixelRatio||1;
+
+  React.useEffect(()=>{
+    const c=canvasRef.current;if(!c)return;
+    const w=c.offsetWidth,h=c.offsetHeight;
+    c.width=w*dpr;c.height=h*dpr;
+    c.getContext('2d').scale(dpr,dpr);
+    // restore saved signature on edit
+    if(value){const img=new Image();img.onload=()=>c.getContext('2d').drawImage(img,0,0,c.offsetWidth,c.offsetHeight);img.src=value;}
+  },[]);
+
+  React.useEffect(()=>{
+    if(value!=='')return;
+    const c=canvasRef.current;if(!c)return;
+    c.getContext('2d').clearRect(0,0,c.width,c.height);
+    setHasContent(false);
+  },[value]);
+
+  const pt=e=>{
+    const r=canvasRef.current.getBoundingClientRect();
+    const s=e.touches?e.touches[0]:e;
+    return{x:s.clientX-r.left,y:s.clientY-r.top};
+  };
+
+  const onDown=e=>{
+    e.preventDefault();
+    drawing.current=true;
+    setHasContent(true);
+    const{x,y}=pt(e);
+    const ctx=canvasRef.current.getContext('2d');
+    ctx.beginPath();ctx.moveTo(x,y);
+  };
+
+  const onMove=e=>{
+    if(!drawing.current)return;
+    e.preventDefault();
+    const{x,y}=pt(e);
+    const ctx=canvasRef.current.getContext('2d');
+    ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#111827';
+    ctx.lineTo(x,y);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,y);
+  };
+
+  const onUp=e=>{
+    if(!drawing.current)return;
+    drawing.current=false;
+    onChange(canvasRef.current.toDataURL('image/png'));
+  };
+
+  const clear=()=>{
+    const c=canvasRef.current;
+    c.getContext('2d').clearRect(0,0,c.width,c.height);
+    onChange('');setHasContent(false);
+  };
+
+  return(
+    <div style={{maxWidth:460}}>
+      <div style={{position:'relative',border:'1.5px solid #d1d5db',borderRadius:8,background:'#fff',overflow:'hidden'}}>
+        <canvas ref={canvasRef}
+          style={{display:'block',width:'100%',height:100,cursor:'crosshair',touchAction:'none'}}
+          onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
+          onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp}
+        />
+        {!hasContent&&<span style={{position:'absolute',top:'50%',left:'50%',transform:'translate(-50%,-50%)',fontSize:12,color:'#d1d5db',pointerEvents:'none',userSelect:'none'}}>Sign here</span>}
+      </div>
+      <button type="button" onClick={clear}
+        style={{marginTop:6,padding:'3px 12px',fontSize:12,border:'1px solid #d1d5db',borderRadius:5,cursor:'pointer',background:'#fff',color:'#6b7280'}}>
+        ✕ Clear
+      </button>
+    </div>
+  );
+}
+
+function VoucherForm({initial,onSave,onClose}){
   const[f,setF]=useState(initial||EMPTY);
   const[cash,setCash]=useState(initial?.cash||{});
   const[bank,setBank]=useState(initial?.bank||{});
   const[upi,setUpi]=useState(initial?.upi||{});
   const[other,setOther]=useState(initial?.other||{});
+  const[sig,setSig]=useState(initial?.receiverSignature||'');
   const[err,setErr]=useState('');
   const[saving,setSaving]=useState(false);
 
@@ -142,6 +218,7 @@ function VoucherModal({initial,onSave,onClose}){
       fd.append('upi',JSON.stringify(upiData));
       if(_screenshotFile)fd.append('screenshot',_screenshotFile);
       fd.append('other',JSON.stringify(other));
+      fd.append('receiverSignature',sig||'');
       if(initial?._id){await api('/payment-vouchers/'+initial._id,'PUT',fd,true);}
       else{await api('/payment-vouchers','POST',fd,true);}
       onSave();
@@ -150,13 +227,22 @@ function VoucherModal({initial,onSave,onClose}){
   };
 
   return(
-    <div style={MODAL_STYLE} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
-      <div style={BOX}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:18}}>
-          <h3 style={{margin:0,fontSize:18}}>{initial?._id?'Edit Voucher':'Add Payment Voucher'}</h3>
-          <button onClick={onClose} style={{background:'none',border:'none',fontSize:22,cursor:'pointer',color:'#6b7280'}}>×</button>
+    <div style={{maxWidth:1100,margin:'0 auto'}}>
+      {/* Page header */}
+      <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:24,paddingBottom:16,borderBottom:'2px solid #e5e7eb'}}>
+        <button onClick={onClose} style={{display:'flex',alignItems:'center',gap:6,padding:'7px 14px',border:'1px solid #d1d5db',borderRadius:7,background:'#fff',cursor:'pointer',fontSize:13,color:'#374151',fontWeight:600}}>
+          ← Back
+        </button>
+        <div>
+          <h2 style={{margin:0,fontSize:20,fontWeight:700,color:'#111827'}}>{initial?._id?'Edit Payment Voucher':'New Payment Voucher'}</h2>
+          <p style={{margin:0,fontSize:12,color:'#6b7280',marginTop:2}}>Fill in the details below and save</p>
         </div>
-        <form onSubmit={submit}>
+      </div>
+
+      <form onSubmit={submit}>
+        {/* Section: Basic Info */}
+        <div style={{background:'#fff',border:'1px solid #e5e7eb',borderRadius:10,padding:'20px 24px',marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:700,color:'#4f46e5',marginBottom:14,textTransform:'uppercase',letterSpacing:.5}}>Basic Information</div>
           <div style={ROW}>
             <Field label="Voucher Date *"><input style={INP} type="date" value={f.date} onChange={upd('date')} required/></Field>
             <Field label="Debit To / Account Name *"><input style={INP} value={f.debitAccount} onChange={upd('debitAccount')} placeholder="e.g. Office Expenses A/c" required/></Field>
@@ -167,32 +253,62 @@ function VoucherModal({initial,onSave,onClose}){
           </div>
           <div style={ROW}>
             <Field label="Amount (₹) *"><input style={INP} type="number" value={f.amount} onChange={updAmt} required/></Field>
-            <Field label="Amount in Words"><input style={INP} value={f.amountInWords} onChange={upd('amountInWords')} placeholder="Auto-filled"/></Field>
+            <Field label="Amount in Words"><input style={INP} value={f.amountInWords} onChange={upd('amountInWords')} placeholder="Auto-filled" readOnly/></Field>
           </div>
-          <div style={{...FLD,marginBottom:12}}>
-            <label style={LBL}>Payment Type *</label>
-            <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:4}}>
-              {['cash','bank','upi','other'].map(t=>(
-                <label key={t} style={{display:'flex',alignItems:'center',gap:6,cursor:'pointer',padding:'6px 14px',borderRadius:20,border:'2px solid '+(f.paymentType===t?'#4f46e5':'#d1d5db'),background:f.paymentType===t?'#eef2ff':'#fff',fontWeight:f.paymentType===t?700:400,fontSize:14}}>
-                  <input type="radio" name="paymentType" value={t} checked={f.paymentType===t} onChange={upd('paymentType')} style={{display:'none'}}/>{t.toUpperCase()}
-                </label>
-              ))}
-            </div>
+        </div>
+
+        {/* Section: Payment Type */}
+        <div style={{background:'#fff',border:'1px solid #e5e7eb',borderRadius:10,padding:'20px 24px',marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:700,color:'#4f46e5',marginBottom:14,textTransform:'uppercase',letterSpacing:.5}}>Payment Mode</div>
+          <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+            {[['cash','💵','#16a34a','#dcfce7'],['bank','🏦','#1d4ed8','#dbeafe'],['upi','📱','#6d28d9','#ede9fe'],['other','💳','#b45309','#fef3c7']].map(([t,icon,tc,bg])=>(
+              <label key={t} style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer',padding:'10px 20px',borderRadius:8,border:'2px solid '+(f.paymentType===t?tc:'#e5e7eb'),background:f.paymentType===t?bg:'#fafafa',fontWeight:f.paymentType===t?700:500,fontSize:14,color:f.paymentType===t?tc:'#374151',transition:'all .15s'}}>
+                <input type="radio" name="paymentType" value={t} checked={f.paymentType===t} onChange={upd('paymentType')} style={{display:'none'}}/>
+                {icon} {t.toUpperCase()}
+              </label>
+            ))}
           </div>
+        </div>
+
+        {/* Section: Payment Details */}
+        <div style={{background:'#fff',border:'1px solid #e5e7eb',borderRadius:10,padding:'20px 24px',marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:700,color:'#4f46e5',marginBottom:14,textTransform:'uppercase',letterSpacing:.5}}>Payment Details</div>
           {f.paymentType==='cash'&&<CashFields v={cash} set={setCash}/>}
           {f.paymentType==='bank'&&<BankFields v={bank} set={setBank}/>}
           {f.paymentType==='upi'&&<UpiFields v={upi} set={setUpi}/>}
           {f.paymentType==='other'&&<OtherFields v={other} set={setOther}/>}
-          <Field label="Notes / Description">
-            <textarea style={{...INP,height:56}} value={f.notes} onChange={upd('notes')}/>
-          </Field>
-          {err&&<p style={{color:'#dc2626',margin:'8px 0',fontSize:13}}>{err}</p>}
-          <div style={{display:'flex',gap:10,marginTop:16,justifyContent:'flex-end'}}>
-            <button type="button" onClick={onClose} style={{padding:'8px 20px',borderRadius:6,border:'1px solid #d1d5db',background:'#fff',cursor:'pointer'}}>Cancel</button>
-            <button type="submit" className="p" disabled={saving} style={{padding:'8px 24px'}}>{saving?'Saving…':'Save Voucher'}</button>
+        </div>
+
+        {/* Section: Receiver */}
+        <div style={{background:'#fff',border:'1px solid #e5e7eb',borderRadius:10,padding:'20px 24px',marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:700,color:'#4f46e5',marginBottom:14,textTransform:'uppercase',letterSpacing:.5}}>Receiver Details</div>
+          <div style={ROW}>
+            <Field label="Receiver Phone Number">
+              <input style={INP} type="tel" value={f.receiverPhone||''} onChange={upd('receiverPhone')} placeholder="e.g. 9876543210"/>
+            </Field>
+            <div style={{flex:1,minWidth:180}}/>
           </div>
-        </form>
-      </div>
+          <div style={{...FLD,marginTop:4}}>
+            <label style={LBL}>Receiver Signature <span style={{fontWeight:400,color:'#9ca3af'}}>(draw below)</span></label>
+            <SignaturePad value={sig} onChange={setSig}/>
+          </div>
+        </div>
+
+        {/* Section: Notes */}
+        <div style={{background:'#fff',border:'1px solid #e5e7eb',borderRadius:10,padding:'20px 24px',marginBottom:20}}>
+          <div style={{fontSize:13,fontWeight:700,color:'#4f46e5',marginBottom:14,textTransform:'uppercase',letterSpacing:.5}}>Notes</div>
+          <textarea style={{...INP,height:72,resize:'vertical'}} value={f.notes} onChange={upd('notes')} placeholder="Optional remarks or description"/>
+        </div>
+
+        {err&&<p style={{color:'#dc2626',margin:'0 0 12px',fontSize:13,padding:'10px 14px',background:'#fef2f2',borderRadius:6,border:'1px solid #fecaca'}}>{err}</p>}
+
+        <div style={{display:'flex',gap:10,justifyContent:'flex-end'}}>
+          <button type="button" onClick={onClose} style={{padding:'10px 24px',borderRadius:7,border:'1px solid #d1d5db',background:'#fff',cursor:'pointer',fontSize:14,fontWeight:600}}>Cancel</button>
+          <button type="submit" className="p" disabled={saving} style={{padding:'10px 28px',borderRadius:7,fontSize:14,fontWeight:700,background:'#4f46e5',color:'#fff',border:'none',cursor:'pointer',opacity:saving?.6:1}}>
+            {saving?'Saving…':'💾 Save Voucher'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -273,7 +389,10 @@ body{font-family:'Times New Roman',Times,serif;background:#fff;color:#000}
   <div class="amount-box">Rs. ${inr(v.amount)}</div>
   <div class="words-row">In Words: <b>${esc(v.amountInWords||toWords(v.amount))}</b></div>
   <div class="sig-row">
-    <div class="sig-box"><div class="sig-line">Payee's Signature</div></div>
+    <div class="sig-box">
+      ${v.receiverSignature?`<img src="${v.receiverSignature}" style="height:48px;max-width:140px;display:block;margin:0 auto 4px"/>`:'<div style="height:48px"></div>'}
+      <div class="sig-line">Payee's Signature${v.receiverPhone?`<br><span style="font-size:10px;color:#555">Ph: ${esc(v.receiverPhone)}</span>`:''}</div>
+    </div>
     <div class="sig-box"><div class="sig-line">Passed By</div></div>
     <div class="sig-box">
       <div style="font-size:11px;font-weight:bold;margin-bottom:2px">For: YASHIKA ASSOCIATES</div>
@@ -334,6 +453,14 @@ export function PaymentVouchers(){
       const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Vouchers');XLSX.writeFile(wb,'payment-vouchers.xlsx');
     });
   };
+
+  if(modal) return(
+    <VoucherForm
+      initial={modal==='add'?null:modal}
+      onSave={()=>{setModal(null);setN(x=>x+1);}}
+      onClose={()=>setModal(null)}
+    />
+  );
 
   return(
     <div>
@@ -410,14 +537,6 @@ export function PaymentVouchers(){
         </table>
       </div>
 
-      {/* Modal */}
-      {modal&&(
-        <VoucherModal
-          initial={modal==='add'?null:modal}
-          onSave={()=>{setModal(null);setN(x=>x+1);}}
-          onClose={()=>setModal(null)}
-        />
-      )}
     </div>
   );
 }

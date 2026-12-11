@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {BarChart,Bar,LineChart,Line,XAxis,YAxis,Tooltip,Legend,ResponsiveContainer} from 'recharts';
 import {api,inr,useLoad,Form,Table} from './ui.jsx';
 import {PaymentVouchers} from './vouchers.jsx';
+import * as XLSX from 'xlsx';
 const API_BASE=import.meta.env.VITE_API_URL||'https://accounting-inovice-server.vercel.app';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CSS='<style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6px;text-align:left}</style>';
@@ -38,10 +39,122 @@ export function Vouchers(){
   </>}
  </>}
 
-export function Items(){const[n,setN]=useState(0),R=()=>setN(n+1),rows=useLoad('/items',n);
- return <><h3>Product / Service master</h3><Form onSubmit={async v=>{await api('/items','POST',v);R()}} fields={[{name:'kind',label:'Kind',options:['product','service']},{name:'name',label:'Name'},{name:'code',label:'Code',req:false},
-  {name:'description',label:'Description',req:false},{name:'unit',label:'Unit',options:['Nos','Kg','Litre','Hours','Days','Box','Meter']},{name:'rate',label:'Rate',type:'number',req:false},{name:'gstRate',label:'GST %',type:'number',req:false}]}/>
-  <Table rows={rows} cols={['kind','name','code','unit','rate','gstRate']} actions={i=><button onClick={async()=>{if(confirm('Delete?')){await api('/items/'+i._id,'DELETE');R()}}}>Delete</button>}/></>}
+const UOM_OPTIONS=['Nos','Kg','Litre','Hours','Days','Box','Meter','Pcs','Set','Pair','Dozen','Quintal','MT','Gram','ML','Sq.Ft','Sq.Mt','Running Ft'];
+const RATE_FROM=['Fixed','Negotiable','Contract'];
+const ITEM_PREFIXES=['Mr.','Mrs.','Ms.','Dr.','Prof.'];
+const EMPTY_ITEM={name:'',prefix:'',hsnSac:'',unit:'',kind:'product',rate:'',rateFrom:'fixed',description:'',gstRate:'',cgst:'',sgst:'',igst:'',isActive:true};
+
+export function Items(){
+ const[n,setN]=useState(0),R=()=>setN(c=>c+1);
+ const[all,setAll]=useState([]),[mode,setMode]=useState('list'),[editing,setEditing]=useState(null);
+ const[v,setV]=useState(EMPTY_ITEM),[err,setErr]=useState('');
+ useEffect(()=>{api('/items').then(setAll).catch(()=>{})},[n]);
+ const set=(k,val)=>setV(p=>({...p,[k]:val}));
+ const setGst=val=>{
+  const g=parseFloat(val)||0;
+  const half=+(g/2).toFixed(2);
+  setV(p=>({...p,gstRate:val,cgst:half,sgst:half,igst:g}));
+ };
+ const startAdd=()=>{setV(EMPTY_ITEM);setEditing(null);setErr('');setMode('form');};
+ const startEdit=i=>{setV({...EMPTY_ITEM,...i});setEditing(i);setErr('');setMode('form');};
+ const submit=async e=>{
+  e.preventDefault();setErr('');
+  if(!v.name.trim()){setErr('Item name is required');return;}
+  try{
+   if(editing)await api('/items/'+editing._id,'PUT',v);
+   else await api('/items','POST',v);
+   R();setMode('list');
+  }catch(x){setErr(x.message);}
+ };
+
+ const inp2={width:'100%',padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,boxSizing:'border-box'};
+ const sel2={...inp2,background:'#fff'};
+ const row2={display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px 20px',marginBottom:12};
+ const FF=({label,children})=>(<div style={{display:'flex',flexDirection:'column',gap:3}}><label style={{fontSize:11,color:'#6b7280',fontWeight:500}}>{label}</label>{children}</div>);
+
+ if(mode==='form') return(
+  <>
+   <h3 style={{marginBottom:16}}>{editing?'Edit Item':'Add Item'}</h3>
+   <form onSubmit={submit} style={{maxWidth:860}}>
+
+    {/* ── Item Details card ── */}
+    <div style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:10,marginBottom:16,overflow:'hidden'}}>
+     <div style={{background:'#f8fafc',borderBottom:'1px solid #e2e8f0',padding:'12px 20px'}}>
+      <span style={{fontWeight:700,fontSize:15,color:'#1e293b'}}>Item Details</span>
+     </div>
+     <div style={{padding:'20px 24px'}}>
+      <div style={row2}>
+       <FF label="Item Name *"><input style={inp2} value={v.name} onChange={e=>set('name',e.target.value)} placeholder="Item name" required/></FF>
+       <FF label="Prefix"><select style={sel2} value={v.prefix} onChange={e=>set('prefix',e.target.value)}><option value="">— None —</option>{ITEM_PREFIXES.map(p=><option key={p} value={p}>{p}</option>)}</select></FF>
+      </div>
+      <div style={row2}>
+       <FF label="HSN / SAC Code"><input style={inp2} value={v.hsnSac} onChange={e=>set('hsnSac',e.target.value)} placeholder="e.g. 3004 or 998314"/></FF>
+       <FF label="UOM"><select style={sel2} value={v.unit} onChange={e=>set('unit',e.target.value)}><option value="">Select</option>{UOM_OPTIONS.map(u=><option key={u} value={u}>{u}</option>)}</select></FF>
+      </div>
+      <div style={row2}>
+       <FF label="Is Good or Service"><select style={sel2} value={v.kind} onChange={e=>set('kind',e.target.value)}><option value="product">Good (Product)</option><option value="service">Service</option></select></FF>
+       <FF label="Rate / Unit"><input style={inp2} type="number" value={v.rate} onChange={e=>set('rate',e.target.value)} placeholder="0.00"/></FF>
+      </div>
+      <div style={row2}>
+       <FF label="Rate From"><select style={sel2} value={v.rateFrom} onChange={e=>set('rateFrom',e.target.value)}>{RATE_FROM.map(r=><option key={r} value={r.toLowerCase()}>{r}</option>)}</select></FF>
+       <FF label="Is Active"><select style={sel2} value={v.isActive?'yes':'no'} onChange={e=>set('isActive',e.target.value==='yes')}><option value="yes">Yes</option><option value="no">No</option></select></FF>
+      </div>
+      <FF label="Description"><textarea style={{...inp2,resize:'vertical',minHeight:72}} value={v.description} onChange={e=>set('description',e.target.value)}/></FF>
+     </div>
+    </div>
+
+    {/* ── GST Details card ── */}
+    <div style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:10,marginBottom:16,overflow:'hidden'}}>
+     <div style={{background:'#f8fafc',borderBottom:'1px solid #e2e8f0',padding:'12px 20px'}}>
+      <span style={{fontWeight:700,fontSize:15,color:'#1e293b'}}>GST Details</span>
+     </div>
+     <div style={{padding:'20px 24px'}}>
+      <div style={row2}>
+       <FF label="GST %"><input style={inp2} type="number" value={v.gstRate} onChange={e=>setGst(e.target.value)} placeholder="e.g. 18"/></FF>
+       <FF label="IGST %"><input style={inp2} type="number" value={v.igst} onChange={e=>set('igst',e.target.value)} placeholder="e.g. 18"/></FF>
+      </div>
+      <div style={row2}>
+       <FF label="CGST %"><input style={inp2} type="number" value={v.cgst} onChange={e=>set('cgst',e.target.value)} placeholder="e.g. 9"/></FF>
+       <FF label="SGST %"><input style={inp2} type="number" value={v.sgst} onChange={e=>set('sgst',e.target.value)} placeholder="e.g. 9"/></FF>
+      </div>
+     </div>
+    </div>
+
+    {err&&<div style={{color:'#dc2626',fontSize:13,marginBottom:10}}>⚠ {err}</div>}
+    <div style={{display:'flex',gap:8}}>
+     <button type="submit" className="p">Save</button>
+     <button type="button" onClick={()=>setMode('list')} style={{padding:'8px 18px',borderRadius:6,border:'1px solid #d1d5db',background:'#fff',cursor:'pointer'}}>Cancel</button>
+    </div>
+   </form>
+  </>
+ );
+ return(
+  <>
+   <div style={{display:'flex',gap:8,marginBottom:12}}>
+    <button className="p" onClick={startAdd}>+ Add Item</button>
+   </div>
+   <div className="table-wrap">
+    <table><thead><tr><th>Name</th><th>HSN/SAC</th><th>Kind</th><th>Unit</th><th>Rate</th><th>GST%</th><th>Active</th><th>Actions</th></tr></thead>
+    <tbody>{all.map(i=>(
+     <tr key={i._id}>
+      <td style={{fontWeight:600}}>{[i.prefix,i.name].filter(Boolean).join(' ')}</td>
+      <td>{i.hsnSac||'—'}</td>
+      <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:i.kind==='product'?'#dbeafe':'#f3e8ff',color:i.kind==='product'?'#1d4ed8':'#7c3aed'}}>{i.kind}</span></td>
+      <td>{i.unit||'—'}</td>
+      <td>{i.rate!=null&&i.rate!==''?i.rate:'—'}</td>
+      <td>{i.gstRate!=null&&i.gstRate!==''?i.gstRate+'%':'—'}</td>
+      <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:i.isActive!==false?'#dcfce7':'#fee2e2',color:i.isActive!==false?'#166534':'#991b1b'}}>{i.isActive!==false?'Yes':'No'}</span></td>
+      <td>
+       <button onClick={()=>startEdit(i)} style={{marginRight:4}}>Edit</button>
+       <button onClick={async()=>{if(confirm('Delete?')){await api('/items/'+i._id,'DELETE');R();}}}>Delete</button>
+      </td>
+     </tr>
+    ))}</tbody>
+    </table>
+   </div>
+  </>
+ );
+}
 
 export function Charts(){const[d,setD]=useState(null);useEffect(()=>{api('/dashboard/charts').then(setD).catch(()=>{})},[]);if(!d?.months)return null;const C=['#2f5bea','#e8743b'];
  const P=(t,c)=><div className="card" style={{height:280}}>{t}<ResponsiveContainer>{c}</ResponsiveContainer></div>;
@@ -58,27 +171,192 @@ export function Reconcile({account}){const[n,setN]=useState(0),[stmt,setStmt]=us
   <td><input type="checkbox" checked={r.cleared} onChange={async()=>{await api('/bank/reconcile','POST',{entry:r.entry,account,cleared:!r.cleared});setN(n+1)}}/></td>
   <td>{r.date}</td><td>{r.voucher}</td><td>{r.ref}</td><td>{inr(r.debit)}</td><td>{inr(r.credit)}</td></tr>)}</tbody></table></>}
 
-export function Reports(){const[t,setT]=useState('trial'),[acc,setAcc]=useState(''),[party,setParty]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[d,setD]=useState(null),accs=useLoad('/accounts'),parties=useLoad('/parties');
+const RPT_TABS=[
+ ['trial','Trial Balance'],['pl','Profit & Loss'],['bs','Balance Sheet'],['cashflow','Cash Flow'],
+ ['sales','Sales Outstanding'],['purchase','Purchase Outstanding'],
+ ['cust','Customer Balances'],['supp','Supplier Balances'],
+ ['ledger','Account Ledger'],['recon','Bank Reconciliation'],['reminders','Payment Reminders'],
+ ['cust-bal','Customer Balance'],['cust-led','Customer Ledger'],
+ ['vend-bal','Vendor Balance'],['vend-led','Vendor Ledger'],
+ ['stock-bal','Stock Balance'],['stock-led','Stock Ledger'],
+];
+
+const fldS={padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,background:'#fff',height:34,boxSizing:'border-box'};
+
+function ReportToolbar({rows,cols,title}){
+ const xl=()=>{const ws=XLSX.utils.json_to_sheet(rows.map(r=>Object.fromEntries(cols.map(c=>[c,r[c]]))));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,title||'Report');XLSX.writeFile(wb,(title||'report')+'.xlsx')};
+ const csv=()=>{const t=[cols,...rows.map(r=>cols.map(c=>r[c]))].map(r=>r.join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=(title||'report')+'.csv';a.click()};
+ return <div style={{display:'flex',gap:8,marginBottom:10}}>
+  <button onClick={xl} style={{...fldS,cursor:'pointer'}}>⬇ Excel</button>
+  <button onClick={csv} style={{...fldS,cursor:'pointer'}}>⬇ CSV</button>
+  <button onClick={()=>window.print()} style={{...fldS,cursor:'pointer'}}>🖨 Print</button>
+ </div>;
+}
+
+function RTable({rows,cols,totals}){
+ if(!rows?.length)return <p style={{padding:'20px',textAlign:'center',color:'#6b7280'}}>No records found</p>;
+ return <div className="table-wrap" style={{overflowX:'auto'}}>
+  <table><thead><tr>{cols.map(([k,l])=><th key={k}>{l}</th>)}</tr></thead>
+  <tbody>{rows.map((r,i)=><tr key={i}>{cols.map(([k])=><td key={k}>{typeof r[k]==='number'?inr(r[k]):String(r[k]??'')}</td>)}</tr>)}</tbody>
+  {totals&&<tfoot><tr style={{background:'#f8fafc',fontWeight:700}}>{cols.map(([k,l])=><td key={k} style={{fontWeight:700,borderTop:'2px solid #e2e8f0'}}>{totals[k]!=null?(typeof totals[k]==='number'?inr(totals[k]):totals[k]):''}</td>)}</tr></tfoot>}
+  </table>
+ </div>;
+}
+
+function CustomerBalance({from,to}){
+ const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const parties=useLoad('/parties?type=customer');
+ const load=()=>{setLoading(true);api(`/reports/customer-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ useEffect(()=>{load();},[from,to,party]);
+ const filtered=rows.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
+ const cols=[['name','Customer Name'],['code','Code'],['openingBalance','Opening Bal'],['totalSales','Total Sales'],['totalReceipts','Total Receipts'],['outstanding','Outstanding'],['type','Dr/Cr'],['closingBalance','Closing Bal']];
+ const tot={name:'TOTAL',openingBalance:filtered.reduce((t,r)=>t+r.openingBalance,0),totalSales:filtered.reduce((t,r)=>t+r.totalSales,0),totalReceipts:filtered.reduce((t,r)=>t+r.totalReceipts,0),outstanding:filtered.reduce((t,r)=>t+r.outstanding,0),closingBalance:filtered.reduce((t,r)=>t+r.closingBalance,0)};
+ return <>
+  <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,alignItems:'center'}}>
+   <select style={fldS} value={party} onChange={e=>setParty(e.target.value)}><option value="">All Customers</option>{parties.map?.(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select>
+   <input style={{...fldS,minWidth:180}} placeholder="Search customer…" value={search} onChange={e=>setSearch(e.target.value)}/>
+   <button onClick={load} className="p" style={{height:34,padding:'0 16px',fontSize:13}}>Search</button>
+   <button onClick={()=>{setParty('');setSearch('');}} style={{...fldS,cursor:'pointer'}}>Reset</button>
+   <ReportToolbar rows={filtered} cols={cols.map(([k])=>k)} title="Customer Balance"/>
+  </div>
+  {loading?<p>Loading…</p>:<RTable rows={filtered} cols={cols} totals={tot}/>}
+ </>;
+}
+
+function CustomerLedger({from,to}){
+ const[party,setParty]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const parties=useLoad('/parties?type=customer');
+ const load=()=>{if(!party)return;setLoading(true);api(`/reports/customer-ledger?party=${party}&from=${from}&to=${to}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ useEffect(()=>{load();},[party,from,to]);
+ const cols=[['date','Date'],['voucher','Voucher No'],['invoiceNo','Invoice No'],['particulars','Particulars'],['debit','Debit'],['credit','Credit'],['balance','Balance'],['remarks','Remarks']];
+ const tot={date:'TOTAL',debit:rows.reduce((t,r)=>t+r.debit,0),credit:rows.reduce((t,r)=>t+r.credit,0)};
+ return <>
+  <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,alignItems:'center'}}>
+   <select style={{...fldS,minWidth:200}} value={party} onChange={e=>setParty(e.target.value)}><option value="">Select Customer *</option>{parties.map?.(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select>
+   <button onClick={load} className="p" style={{height:34,padding:'0 16px',fontSize:13}}>Load</button>
+   {rows.length>0&&<ReportToolbar rows={rows} cols={cols.map(([k])=>k)} title="Customer Ledger"/>}
+  </div>
+  {!party?<p>Select a customer to view ledger.</p>:loading?<p>Loading…</p>:<RTable rows={rows} cols={cols} totals={rows.length?tot:null}/>}
+ </>;
+}
+
+function VendorBalance({from,to}){
+ const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const parties=useLoad('/parties?type=supplier');
+ const load=()=>{setLoading(true);api(`/reports/vendor-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ useEffect(()=>{load();},[from,to,party]);
+ const filtered=rows.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
+ const cols=[['name','Vendor Name'],['code','Code'],['openingBalance','Opening Bal'],['totalPurchases','Total Purchases'],['totalPayments','Total Payments'],['outstanding','Outstanding'],['type','Cr/Dr'],['closingBalance','Closing Bal']];
+ const tot={name:'TOTAL',openingBalance:filtered.reduce((t,r)=>t+r.openingBalance,0),totalPurchases:filtered.reduce((t,r)=>t+r.totalPurchases,0),totalPayments:filtered.reduce((t,r)=>t+r.totalPayments,0),outstanding:filtered.reduce((t,r)=>t+r.outstanding,0),closingBalance:filtered.reduce((t,r)=>t+r.closingBalance,0)};
+ return <>
+  <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,alignItems:'center'}}>
+   <select style={fldS} value={party} onChange={e=>setParty(e.target.value)}><option value="">All Vendors</option>{parties.map?.(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select>
+   <input style={{...fldS,minWidth:180}} placeholder="Search vendor…" value={search} onChange={e=>setSearch(e.target.value)}/>
+   <button onClick={load} className="p" style={{height:34,padding:'0 16px',fontSize:13}}>Search</button>
+   <button onClick={()=>{setParty('');setSearch('');}} style={{...fldS,cursor:'pointer'}}>Reset</button>
+   <ReportToolbar rows={filtered} cols={cols.map(([k])=>k)} title="Vendor Balance"/>
+  </div>
+  {loading?<p>Loading…</p>:<RTable rows={filtered} cols={cols} totals={tot}/>}
+ </>;
+}
+
+function VendorLedger({from,to}){
+ const[party,setParty]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const parties=useLoad('/parties?type=supplier');
+ const load=()=>{if(!party)return;setLoading(true);api(`/reports/vendor-ledger?party=${party}&from=${from}&to=${to}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ useEffect(()=>{load();},[party,from,to]);
+ const cols=[['date','Date'],['voucher','Voucher No'],['billNo','Bill No'],['particulars','Particulars'],['debit','Debit'],['credit','Credit'],['balance','Balance'],['remarks','Remarks']];
+ const tot={date:'TOTAL',debit:rows.reduce((t,r)=>t+r.debit,0),credit:rows.reduce((t,r)=>t+r.credit,0)};
+ return <>
+  <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,alignItems:'center'}}>
+   <select style={{...fldS,minWidth:200}} value={party} onChange={e=>setParty(e.target.value)}><option value="">Select Vendor *</option>{parties.map?.(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select>
+   <button onClick={load} className="p" style={{height:34,padding:'0 16px',fontSize:13}}>Load</button>
+   {rows.length>0&&<ReportToolbar rows={rows} cols={cols.map(([k])=>k)} title="Vendor Ledger"/>}
+  </div>
+  {!party?<p>Select a vendor to view ledger.</p>:loading?<p>Loading…</p>:<RTable rows={rows} cols={cols} totals={rows.length?tot:null}/>}
+ </>;
+}
+
+function StockBalance({from,to}){
+ const[item,setItem]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const items=useLoad('/items');
+ const load=()=>{setLoading(true);api(`/reports/stock-balance?item=${item}&from=${from}&to=${to}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ useEffect(()=>{load();},[item,from,to]);
+ const filtered=rows.filter(r=>!search||(r.name||'').toLowerCase().includes(search.toLowerCase()));
+ const cols=[['code','Item Code'],['name','Item Name'],['category','Category'],['unit','Unit'],['openingStock','Opening Stock'],['stockIn','Stock In'],['stockOut','Stock Out'],['available','Available'],['purchaseRate','Purchase Rate'],['stockValue','Stock Value']];
+ const tot={code:'TOTAL',stockIn:filtered.reduce((t,r)=>t+r.stockIn,0),stockOut:filtered.reduce((t,r)=>t+r.stockOut,0),available:filtered.reduce((t,r)=>t+r.available,0),stockValue:filtered.reduce((t,r)=>t+r.stockValue,0)};
+ return <>
+  <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,alignItems:'center'}}>
+   <select style={fldS} value={item} onChange={e=>setItem(e.target.value)}><option value="">All Items</option>{items.map?.(i=><option key={i._id} value={i._id}>{i.name}</option>)}</select>
+   <input style={{...fldS,minWidth:180}} placeholder="Search item…" value={search} onChange={e=>setSearch(e.target.value)}/>
+   <button onClick={load} className="p" style={{height:34,padding:'0 16px',fontSize:13}}>Search</button>
+   <button onClick={()=>{setItem('');setSearch('');}} style={{...fldS,cursor:'pointer'}}>Reset</button>
+   <ReportToolbar rows={filtered} cols={cols.map(([k])=>k)} title="Stock Balance"/>
+  </div>
+  {loading?<p>Loading…</p>:<RTable rows={filtered} cols={cols} totals={tot}/>}
+ </>;
+}
+
+function StockLedger({from,to}){
+ const[item,setItem]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const items=useLoad('/items');
+ const load=()=>{setLoading(true);api(`/reports/stock-ledger?item=${item}&from=${from}&to=${to}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ useEffect(()=>{load();},[item,from,to]);
+ const cols=[['date','Date'],['code','Item Code'],['name','Item Name'],['voucher','Voucher No'],['txnType','Txn Type'],['openQty','Open Qty'],['stockIn','Stock In'],['stockOut','Stock Out'],['closingQty','Closing Qty'],['rate','Rate'],['amount','Amount']];
+ const tot={date:'TOTAL',stockIn:rows.reduce((t,r)=>t+r.stockIn,0),stockOut:rows.reduce((t,r)=>t+r.stockOut,0),amount:rows.reduce((t,r)=>t+r.amount,0)};
+ return <>
+  <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,alignItems:'center'}}>
+   <select style={{...fldS,minWidth:200}} value={item} onChange={e=>setItem(e.target.value)}><option value="">All Items</option>{items.map?.(i=><option key={i._id} value={i._id}>{i.name}</option>)}</select>
+   <button onClick={load} className="p" style={{height:34,padding:'0 16px',fontSize:13}}>Load</button>
+   {rows.length>0&&<ReportToolbar rows={rows} cols={cols.map(([k])=>k)} title="Stock Ledger"/>}
+  </div>
+  {loading?<p>Loading…</p>:<RTable rows={rows} cols={cols} totals={rows.length?tot:null}/>}
+ </>;
+}
+
+export function Reports(){
+ const[t,setT]=useState('trial'),[acc,setAcc]=useState(''),[party,setParty]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[d,setD]=useState(null),accs=useLoad('/accounts'),parties=useLoad('/parties');
  const qs=`from=${from}&to=${to}&account=${acc}&party=${party}`;
- useEffect(()=>{const u={trial:'/reports/trial?',pl:'/reports/pl?',bs:'/reports/balance-sheet?',cashflow:'/reports/cashflow?',sales:'/reports/outstanding?kind=sales&',purchase:'/reports/outstanding?kind=purchase&',
-  cust:'/reports/party-balances?type=customer&',supp:'/reports/party-balances?type=supplier&',ledger:'/reports/ledger?',reminders:'/reminders?'}[t];if(u)api(u+qs).then(setD).catch(()=>setD(null));else setD(null)},[t,qs]);
+ useEffect(()=>{
+  const u={trial:'/reports/trial?',pl:'/reports/pl?',bs:'/reports/balance-sheet?',cashflow:'/reports/cashflow?',sales:'/reports/outstanding?kind=sales&',purchase:'/reports/outstanding?kind=purchase&',
+   cust:'/reports/party-balances?type=customer&',supp:'/reports/party-balances?type=supplier&',ledger:'/reports/ledger?',reminders:'/reminders?'}[t];
+  if(u)api(u+qs).then(setD).catch(()=>setD(null));else setD(null);
+ },[t,qs]);
  const arr=x=>x||[],lbl=a=>a.map?.(x=><option key={x._id} value={x._id}>{x.name}</option>);let b=null;
  if(t==='recon')b=<Reconcile account={acc}/>;
- else if(d){if(t==='trial')b=<><Table rows={d.rows}/><p><b>Debit {inr(d.totalDebit)} | Credit {inr(d.totalCredit)}</b></p></>;
+ else if(['cust-bal','cust-led','vend-bal','vend-led','stock-bal','stock-led'].includes(t))b=null;
+ else if(d){
+  if(t==='trial')b=<><Table rows={d.rows}/><p><b>Debit {inr(d.totalDebit)} | Credit {inr(d.totalCredit)}</b></p></>;
   else if(t==='pl')b=<><Table rows={[...arr(d.income).map(x=>({type:'Income',...x})),...arr(d.expenses).map(x=>({type:'Expense',...x}))]}/><p><b>Net profit {inr(d.netProfit)}</b></p></>;
   else if(t==='bs')b=<><Table rows={[...d.assets.map(x=>({side:'Asset',...x})),...d.liabilities.map(x=>({side:'Liability',...x})),...d.equity.map(x=>({side:'Equity',...x}))]}/><p><b>Assets {inr(d.totalAssets)} | Liabilities+Equity {inr(d.totalLiabilitiesEquity)}</b></p></>;
   else if(t==='cashflow')b=<><Table rows={d.rows}/><p><b>Net cash flow {inr(d.netCashFlow)}</b></p></>;
   else if(t==='reminders')b=<><button onClick={async()=>{try{alert((await api('/reminders/send','POST')).sent+' emails sent')}catch(e){alert(e.message)}}}>Send reminder emails</button>
    <Table rows={d.map(i=>({invoice:i.number,customer:i.party?.name,mobile:i.party?.mobile,due:i.dueDate?.slice(0,10),balance:i.total-i.paid}))}/>
    {d.map(i=><a key={i._id} style={{display:'block'}} target="_blank" href={'https://wa.me/91'+(i.party?.mobile||'').replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(`Reminder: invoice ${i.number}, balance Rs ${i.total-i.paid}`)}>WhatsApp {i.party?.name}</a>)}</>;
-  else b=<Table rows={Array.isArray(d)?d:[]}/>}
- return <><div className="report-filters" style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:14,alignItems:'center'}}>
-  <select value={t} onChange={e=>setT(e.target.value)}>{[['trial','Trial Balance'],['pl','Profit & Loss'],['bs','Balance Sheet'],['cashflow','Cash Flow'],['sales','Sales outstanding'],['purchase','Purchase outstanding'],['cust','Customer balances'],['supp','Supplier balances'],['ledger','Account ledger / Bank & Cash book'],['recon','Bank reconciliation'],['reminders','Payment reminders']].map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
-  <input type="date" value={from} onChange={e=>setFrom(e.target.value)} placeholder="From"/>
-  <input type="date" value={to} onChange={e=>setTo(e.target.value)} placeholder="To"/>
-  {['ledger','recon'].includes(t)&&<select value={acc} onChange={e=>setAcc(e.target.value)}><option value="">Account</option>{lbl(accs)}</select>}
-  <select value={party} onChange={e=>setParty(e.target.value)}><option value="">All customers/suppliers</option>{lbl(parties)}</select>
- </div>{b}</>}
+  else b=<Table rows={Array.isArray(d)?d:[]}/>;
+ }
+ const NEW_TABS=['cust-bal','cust-led','vend-bal','vend-led','stock-bal','stock-led'];
+ const showDateFilters=!NEW_TABS.includes(t);
+ return <>
+  <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:14,alignItems:'center'}}>
+   <select value={t} onChange={e=>setT(e.target.value)} style={{minWidth:200}}>
+    <optgroup label="Financial Reports">{[['trial','Trial Balance'],['pl','Profit & Loss'],['bs','Balance Sheet'],['cashflow','Cash Flow'],['sales','Sales Outstanding'],['purchase','Purchase Outstanding'],['cust','Customer Balances'],['supp','Supplier Balances'],['ledger','Account Ledger'],['recon','Bank Reconciliation'],['reminders','Payment Reminders']].map(([k,l])=><option key={k} value={k}>{l}</option>)}</optgroup>
+    <optgroup label="Party & Stock Reports">{[['cust-bal','Customer Balance'],['cust-led','Customer Ledger'],['vend-bal','Vendor Balance'],['vend-led','Vendor Ledger'],['stock-bal','Stock Balance'],['stock-led','Stock Ledger']].map(([k,l])=><option key={k} value={k}>{l}</option>)}</optgroup>
+   </select>
+   {showDateFilters&&<><input type="date" value={from} onChange={e=>setFrom(e.target.value)} placeholder="From" style={{height:34}}/>
+   <input type="date" value={to} onChange={e=>setTo(e.target.value)} placeholder="To" style={{height:34}}/></>}
+   {['ledger','recon'].includes(t)&&<select value={acc} onChange={e=>setAcc(e.target.value)}><option value="">Account</option>{lbl(accs)}</select>}
+   {showDateFilters&&!['ledger','recon','cust-bal','cust-led','vend-bal','vend-led','stock-bal','stock-led'].includes(t)&&<select value={party} onChange={e=>setParty(e.target.value)}><option value="">All customers/suppliers</option>{lbl(parties)}</select>}
+  </div>
+  {t==='cust-bal'&&<CustomerBalance from={from} to={to}/>}
+  {t==='cust-led'&&<CustomerLedger from={from} to={to}/>}
+  {t==='vend-bal'&&<VendorBalance from={from} to={to}/>}
+  {t==='vend-led'&&<VendorLedger from={from} to={to}/>}
+  {t==='stock-bal'&&<StockBalance from={from} to={to}/>}
+  {t==='stock-led'&&<StockLedger from={from} to={to}/>}
+  {!NEW_TABS.includes(t)&&b}
+ </>;
+}
 
 export function Admin(){const[n,setN]=useState(0),R=()=>setN(n+1),users=useLoad('/users',n),logs=useLoad('/logs',n),st=useLoad('/settings',n);
  const sig=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{await api('/signature','PUT',{data:r.result});alert('Signature saved')}catch(x){alert(x.message)}};r.readAsDataURL(f)};
@@ -167,6 +445,584 @@ function PlacementPicker({pl,onChange}){
    <div style={{position:'absolute',top:4,right:6,fontSize:10,color:'#374151',background:'rgba(255,255,255,.85)',padding:'2px 6px',borderRadius:3}}>
     Drag pins to position fields
    </div>
+  </div>
+ );
+}
+
+const STATES_LIST=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
+
+const EMPTY_ITEM_ROW=()=>({item:'',gstPct:'',qty:'',rate:'',amt:'',ti:'',bRate:'',sgst:'',cgst:'',poNumber:'',dcNumber:'',tGst:'',sTot:''});
+
+function calcRow(r){
+ const qty=parseFloat(r.qty)||0,rate=parseFloat(r.rate)||0,gst=parseFloat(r.gstPct)||0;
+ const amt=+(qty*rate).toFixed(2);
+ const ti=amt; // taxable income = amount before GST
+ const bRate=rate; // base rate same as rate
+ const half=+(gst/2).toFixed(2);
+ const sgst=+(ti*half/100).toFixed(2);
+ const cgst=+(ti*half/100).toFixed(2);
+ const tGst=+(sgst+cgst).toFixed(2);
+ const sTot=+(ti+tGst).toFixed(2);
+ return{...r,amt:amt||'',ti:ti||'',bRate:bRate||'',sgst:sgst||'',cgst:cgst||'',tGst:tGst||'',sTot:sTot||''};
+}
+
+export function ListSalesInvoices(){const[contacts,setContacts]=useState([]);useEffect(()=>{api('/contacts').then(setContacts).catch(()=>{})},[]);
+function ListSalesInvoicesInner({contacts}){
+ const[all,setAll]=useState([]),[filtered,setFiltered]=useState([]);
+ const[invNo,setInvNo]=useState(''),[contact,setContact]=useState('');
+ const[from,setFrom]=useState(''),[to,setTo]=useState('');
+ const[po,setPo]=useState(''),[dc,setDc]=useState(''),[status,setStatus]=useState('ALL');
+ const[n,setN]=useState(0);
+
+ useEffect(()=>{api('/sales-invoices').then(d=>{setAll(d);setFiltered(d);}).catch(()=>{})},[n]);
+
+ const fld2={padding:'6px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,background:'#fff',height:34,boxSizing:'border-box'};
+
+ const search=()=>{
+  let r=[...all];
+  if(invNo.trim()) r=r.filter(x=>(x.prefix+x.invoiceNo).toLowerCase().includes(invNo.trim().toLowerCase()));
+  if(contact) r=r.filter(x=>x.contactId===contact||x.contactName?.toLowerCase().includes(contacts.find(c=>c._id===contact)?.companyName?.toLowerCase()||''));
+  if(from) r=r.filter(x=>x.billDate>=from);
+  if(to) r=r.filter(x=>x.billDate<=to);
+  if(po.trim()) r=r.filter(x=>x.items?.some(i=>i.poNumber?.toLowerCase().includes(po.trim().toLowerCase())));
+  if(dc.trim()) r=r.filter(x=>x.items?.some(i=>i.dcNumber?.toLowerCase().includes(dc.trim().toLowerCase())));
+  if(status!=='ALL') r=r.filter(x=>x.status===status);
+  setFiltered(r);
+ };
+
+ const reset=()=>{
+  setInvNo('');setContact('');setFrom('');setTo('');setPo('');setDc('');setStatus('ALL');
+  setFiltered(all);
+ };
+
+ const exportCsv=()=>{
+  const rows=[['Invoice #','Contact','Bill Date','Grand Total','PO Numbers','DC Numbers']];
+  filtered.forEach(x=>rows.push([
+   (x.prefix||'')+x.invoiceNo, x.contactName||'',
+   x.billDate||'', x.grandTotal||0,
+   [...new Set(x.items?.map(i=>i.poNumber).filter(Boolean))].join('; '),
+   [...new Set(x.items?.map(i=>i.dcNumber).filter(Boolean))].join('; '),
+  ]));
+  const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='sales-invoices.csv';a.click();
+ };
+
+ const today2=new Date();
+ const fmtD=d=>`${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
+ const todayStr=fmtD(today2);
+
+ return(
+  <div style={{marginTop:32}}>
+   <div style={{fontWeight:700,fontSize:15,color:'#1e293b',marginBottom:14,paddingBottom:8,borderBottom:'2px solid #e2e8f0'}}>List Sales Invoices</div>
+
+   {/* Filter bar */}
+   <div style={{background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:8,padding:'14px 16px',marginBottom:14}}>
+    <div style={{display:'flex',flexWrap:'wrap',gap:'10px 14px',alignItems:'flex-end'}}>
+
+     <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>Invoice #</span>
+      <input style={{...fld2,width:140}} placeholder="Enter Invoice" value={invNo} onChange={e=>setInvNo(e.target.value)}/>
+     </div>
+
+     <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>Contact</span>
+      <select style={{...fld2,width:180}} value={contact} onChange={e=>setContact(e.target.value)}>
+       <option value="">Select</option>
+       {contacts.map(c=><option key={c._id} value={c._id}>{c.companyName}</option>)}
+      </select>
+     </div>
+
+     <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>FROM</span>
+      <input type="date" style={{...fld2,width:150}} value={from} onChange={e=>setFrom(e.target.value)}/>
+     </div>
+
+     <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>TO</span>
+      <input type="date" style={{...fld2,width:150}} value={to} onChange={e=>setTo(e.target.value)}/>
+     </div>
+
+     <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>Sales P.O.</span>
+      <input style={{...fld2,width:140}} placeholder="Select P.O." value={po} onChange={e=>setPo(e.target.value)}/>
+     </div>
+
+     <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>Incoming D.C.</span>
+      <input style={{...fld2,width:140}} placeholder="Select D.C." value={dc} onChange={e=>setDc(e.target.value)}/>
+     </div>
+
+     <div style={{display:'flex',flexDirection:'column',gap:3}}>
+      <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>Status</span>
+      <select style={{...fld2,width:110}} value={status} onChange={e=>setStatus(e.target.value)}>
+       <option value="ALL">ALL</option>
+       <option value="draft">Draft</option>
+       <option value="confirmed">Confirmed</option>
+       <option value="cancelled">Cancelled</option>
+      </select>
+     </div>
+
+     <div style={{display:'flex',gap:8,alignItems:'flex-end'}}>
+      <button onClick={search} className="p" style={{height:34,padding:'0 16px',fontSize:13}}>Search</button>
+      <button onClick={reset} style={{height:34,padding:'0 14px',fontSize:13,border:'1px solid #d1d5db',borderRadius:6,background:'#fff',cursor:'pointer'}}>Reset</button>
+      <button onClick={exportCsv} style={{height:34,padding:'0 14px',fontSize:13,border:'1px solid #d1d5db',borderRadius:6,background:'#fff',cursor:'pointer'}}>Export</button>
+     </div>
+
+    </div>
+   </div>
+
+   {/* Results table */}
+   <div className="table-wrap">
+    <table><thead><tr><th>Invoice #</th><th>Contact</th><th>Bill Date</th><th>Grand Total</th><th>P.O. Numbers</th><th>D.C. Numbers</th></tr></thead>
+    <tbody>{filtered.length===0
+     ?<tr><td colSpan={6} style={{textAlign:'center',color:'#6b7280',padding:20}}>No records found</td></tr>
+     :filtered.map(x=>(
+      <tr key={x._id}>
+       <td style={{fontWeight:600}}>{(x.prefix||'')+x.invoiceNo}</td>
+       <td>{x.contactName||'—'}</td>
+       <td>{x.billDate||'—'}</td>
+       <td style={{fontWeight:600}}>₹{(+x.grandTotal||0).toFixed(2)}</td>
+       <td style={{fontSize:12}}>{[...new Set(x.items?.map(i=>i.poNumber).filter(Boolean))].join(', ')||'—'}</td>
+       <td style={{fontSize:12}}>{[...new Set(x.items?.map(i=>i.dcNumber).filter(Boolean))].join(', ')||'—'}</td>
+      </tr>
+     ))}
+    </tbody></table>
+   </div>
+  </div>
+ );
+}
+return <ListSalesInvoicesInner contacts={contacts}/>;}
+
+export function GenerateSalesInvoice(){
+ const[mainTab,setMainTab]=useState('invoice');
+ const[contacts,setContacts]=useState([]);
+ const[n,setN]=useState(0);
+ useEffect(()=>{api('/contacts').then(setContacts).catch(()=>{})},[n]);
+
+ const today=new Date();
+ const fmt=d=>`${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
+
+ const[prefix,setPrefix]=useState('INV');
+ const[billDate,setBillDate]=useState(fmt(today));
+ const[invoiceNo,setInvoiceNo]=useState('91');
+ const[selectedContact,setSelectedContact]=useState('');
+ const[contactName,setContactName]=useState('');
+ const[contactGst,setContactGst]=useState('');
+ const[placeOfSupply,setPlaceOfSupply]=useState('');
+ const[mobile,setMobile]=useState('');
+ const[pan,setPan]=useState('');
+ const[aadhar,setAadhar]=useState('');
+ const[ewayBill,setEwayBill]=useState('');
+ const[vehicleNo,setVehicleNo]=useState('');
+ const[orderRef,setOrderRef]=useState('');
+ const[transporter,setTransporter]=useState('');
+ const[rows,setRows]=useState([EMPTY_ITEM_ROW()]);
+ const[saved,setSaved]=useState(false),[err,setErr]=useState('');
+
+ const pickContact=id=>{
+ setSelectedContact(id);
+ if(!id){setContactName('');setContactGst('');setMobile('');setPan('');return;}
+ const c=contacts.find(x=>x._id===id);
+ if(!c)return;
+ setContactName(c.companyName||'');
+ setContactGst(c.gstin||'');
+ setMobile(c.mobile||'');
+ setPan(c.pan||'');
+ setPlaceOfSupply(c.address?.state||'');
+ };
+
+ const setRow=(i,k,val)=>{
+ setRows(prev=>{
+ const next=[...prev];
+ next[i]={...next[i],[k]:val};
+ if(['qty','rate','gstPct'].includes(k)) next[i]=calcRow(next[i]);
+ return next;
+ });
+ };
+
+ const addRow=()=>setRows(r=>[...r,EMPTY_ITEM_ROW()]);
+ const removeRow=i=>setRows(r=>r.filter((_,idx)=>idx!==i));
+
+ const grandTotal=rows.reduce((t,r)=>t+(parseFloat(r.sTot)||0),0);
+
+ const save=async e=>{
+ e.preventDefault();setErr('');setSaved(false);
+ const items=rows.filter(r=>r.item||r.qty||r.rate);
+ if(!items.length){setErr('Add at least one item row');return;}
+ try{
+ await api('/sales-invoices','POST',{
+ prefix,billDate,invoiceNo,contactId:selectedContact,contactName,contactGst,
+ placeOfSupply,mobile,pan,aadhar,ewayBill,vehicleNo,orderRef,transporter,
+ items,grandTotal
+ });
+ setSaved(true);
+ }catch(x){setErr(x.message);}
+ };
+
+ // ── shared header-field style ────────────────────────────────
+ const fld={padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,
+  width:'100%',minWidth:0,boxSizing:'border-box',background:'#fff',height:36,outline:'none'};
+ const F=({label,children})=>(
+  <div style={{display:'flex',flexDirection:'column',gap:3,minWidth:0}}>
+   <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>{label}</span>
+   {children}
+  </div>
+ );
+
+ // ── CSS Grid column definition (single source of truth) ──────
+ // Each token is the track size for that column.
+ // Using minmax(0,Xpx) so the track never grows beyond X but also
+ // never forces overflow — the outer scroll wrapper handles that.
+ const GRID='180px 64px 60px 76px 76px 72px 72px 64px 64px 104px 104px 72px 80px 36px';
+
+ // column metadata: [header, dataKey, editable, inputType]
+ const COLS=[
+  ['Item',        'item',     true,  'text'],
+  ['GST %',       'gstPct',   true,  'number'],
+  ['Qty',         'qty',      true,  'number'],
+  ['Rate',        'rate',     true,  'number'],
+  ['AMT',         'amt',      false, null],
+  ['T.I',         'ti',       false, null],
+  ['B.Rate',      'bRate',    false, null],
+  ['SGST %',      'sgst',     false, null],
+  ['CGST %',      'cgst',     false, null],
+  ['P.O. Number', 'poNumber', true,  'text'],
+  ['D.C. Number', 'dcNumber', true,  'text'],
+  ['T.GST',       'tGst',     false, null],
+  ['S.TOT',       'sTot',     false, null],
+  // last track (36px) is the delete button — no header entry needed
+ ];
+
+ // shared grid-row style used by both header and every data row
+ const gridRow={
+  display:'grid',
+  gridTemplateColumns:GRID,
+  columnGap:10,          // ← the 10px gap between every column
+  alignItems:'center',
+  minWidth:0,
+  padding:'0 10px',      // left/right breathing room inside the scroll area
+ };
+
+ // input / display-cell styles — width:100% fills the grid track,
+ // min-width:0 prevents the track from expanding beyond its definition
+ const edInp={
+  width:'100%',minWidth:0,boxSizing:'border-box',
+  height:32,padding:'0 7px',
+  border:'1px solid #cbd5e1',borderRadius:5,
+  fontSize:12,background:'#fff',color:'#1e293b',outline:'none',
+ };
+ const calcCell={
+  width:'100%',minWidth:0,boxSizing:'border-box',
+  height:32,padding:'0 7px',lineHeight:'32px',
+  border:'1px solid #bae6fd',borderRadius:5,
+  fontSize:12,background:'#f0f9ff',color:'#0369a1',
+  fontWeight:600,textAlign:'right',
+ };
+ const totCell={
+  ...calcCell,
+  border:'1px solid #86efac',background:'#f0fdf4',
+  color:'#15803d',fontWeight:700,
+ };
+
+ // minimum total width so the scroll wrapper knows when to scroll
+ // = sum of all track px values + (14 tracks - 1) * 10px gap + 2*10px padding
+ const MIN_W=180+64+60+76+76+72+72+64+64+104+104+72+80+36+(13*10)+(2*10);
+
+ return(
+  <div style={{maxWidth:1400}}>
+   <div className="sub-tabs" style={{marginBottom:14}}>
+    <button className={mainTab==='invoice'?'on':''} onClick={()=>setMainTab('invoice')}>🧾 Generate Invoice</button>
+    <button className={mainTab==='po'?'on':''} onClick={()=>setMainTab('po')}>📦 Sales P.O.</button>
+   </div>
+
+   {mainTab==='po'&&<SalesPO/>}
+   {mainTab==='invoice'&&<form onSubmit={save} style={{display:'block',background:'#fff',border:'1px solid #e2e8f0',
+    borderRadius:12,padding:'24px',marginBottom:0,boxShadow:'0 1px 6px rgba(0,0,0,.07)'}}>
+
+    {/* ── Invoice Details header ── */}
+    <div style={{background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:8,
+     padding:'16px 20px',marginBottom:20}}>
+     <div style={{fontWeight:700,fontSize:12,color:'#475569',marginBottom:14,
+      textTransform:'uppercase',letterSpacing:.6}}>Invoice Details</div>
+     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(180px,1fr))',gap:'12px 16px'}}>
+      <F label="Invoice No Prefix"><input style={fld} value={prefix} onChange={e=>setPrefix(e.target.value)}/></F>
+      <F label="Bill Date"><input style={fld} value={billDate} onChange={e=>setBillDate(e.target.value)} placeholder="DD-MM-YYYY"/></F>
+      <F label="Invoice Number"><input style={fld} value={invoiceNo} onChange={e=>setInvoiceNo(e.target.value)}/></F>
+      <F label="Select Contact">
+       <select style={fld} value={selectedContact} onChange={e=>pickContact(e.target.value)}>
+        <option value="">Select Contact</option>
+        {contacts.map(c=><option key={c._id} value={c._id}>{c.companyName}</option>)}
+       </select>
+      </F>
+      <F label="Contact Name"><input style={fld} value={contactName} onChange={e=>setContactName(e.target.value)}/></F>
+      <F label="Contact GST Number"><input style={fld} value={contactGst} onChange={e=>setContactGst(e.target.value)} maxLength={15}/></F>
+      <F label="Place of Supply">
+       <select style={fld} value={placeOfSupply} onChange={e=>setPlaceOfSupply(e.target.value)}>
+        <option value="">Select State</option>
+        {STATES_LIST.map(s=><option key={s} value={s}>{s}</option>)}
+       </select>
+      </F>
+      <F label="Mobile"><input style={fld} value={mobile} onChange={e=>setMobile(e.target.value)}/></F>
+      <F label="PAN No."><input style={fld} value={pan} onChange={e=>setPan(e.target.value.toUpperCase())} maxLength={10}/></F>
+      <F label="Aadhar No."><input style={fld} value={aadhar} onChange={e=>setAadhar(e.target.value)} maxLength={14}/></F>
+      <F label="E-way Bill No."><input style={fld} value={ewayBill} onChange={e=>setEwayBill(e.target.value)}/></F>
+      <F label="Vehicle No."><input style={fld} value={vehicleNo} onChange={e=>setVehicleNo(e.target.value)}/></F>
+      <F label="Order Ref. No."><input style={fld} value={orderRef} onChange={e=>setOrderRef(e.target.value)}/></F>
+      <F label="Transporter"><input style={fld} value={transporter} onChange={e=>setTransporter(e.target.value)}/></F>
+     </div>
+    </div>
+
+    {/* ── Item Details ── */}
+    <div style={{fontWeight:700,fontSize:12,color:'#475569',marginBottom:10,
+     textTransform:'uppercase',letterSpacing:.6}}>Item Details</div>
+
+    {/* Scroll wrapper — horizontal scroll on small screens, never squishes */}
+    <div style={{overflowX:'auto',WebkitOverflowScrolling:'touch',
+     border:'1px solid #e2e8f0',borderRadius:8,marginBottom:14}}>
+
+     {/* Inner container — enforces minimum width */}
+     <div style={{minWidth:MIN_W}}>
+
+      {/* ── Header row ── */}
+      <div style={{
+       ...gridRow,
+       background:'#f1f5f9',
+       borderBottom:'2px solid #cbd5e1',
+       height:38,
+      }}>
+       {COLS.map(([h])=>(
+        <div key={h} style={{
+         fontSize:11,fontWeight:700,color:'#475569',
+         textTransform:'uppercase',letterSpacing:.4,
+         whiteSpace:'nowrap',textAlign:'center',
+         overflow:'hidden',textOverflow:'ellipsis',
+        }}>{h}</div>
+       ))}
+       <div/>{/* spacer for delete col */}
+      </div>
+
+      {/* ── Data rows ── */}
+      {rows.map((r,i)=>(
+       <div key={i} style={{
+        ...gridRow,
+        background:i%2===0?'#fff':'#fafbff',
+        borderBottom:'1px solid #f1f5f9',
+        paddingTop:6,
+        paddingBottom:6,
+       }}>
+
+        {COLS.map(([,key,editable,type])=>(
+         <div key={key} style={{minWidth:0}}>
+          {editable
+           ? <input
+               style={edInp}
+               type={type||'text'}
+               value={r[key]}
+               min={type==='number'?0:undefined}
+               onChange={e=>setRow(i,key,e.target.value)}
+             />
+           : <div style={key==='sTot'?totCell:calcCell}>{r[key]||''}</div>
+          }
+         </div>
+        ))}
+
+        {/* delete button */}
+        <div style={{display:'flex',alignItems:'center',justifyContent:'center',minWidth:0}}>
+         {rows.length>1&&(
+          <button type="button" onClick={()=>removeRow(i)}
+           style={{width:24,height:24,padding:0,fontSize:13,lineHeight:'22px',
+            background:'#fee2e2',color:'#b91c1c',
+            border:'1px solid #fecaca',borderRadius:4,cursor:'pointer',flexShrink:0}}>✕</button>
+         )}
+        </div>
+
+       </div>
+      ))}
+
+     </div>{/* end inner container */}
+    </div>{/* end scroll wrapper */}
+
+    {/* ── Footer ── */}
+    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',
+     flexWrap:'wrap',gap:10,marginBottom:18}}>
+     <button type="button" onClick={addRow}
+      style={{padding:'7px 18px',fontSize:13,fontWeight:500,
+       background:'#f1f5f9',border:'1px solid #cbd5e1',borderRadius:6,cursor:'pointer'}}>
+      + Add Row
+     </button>
+     <div style={{background:'#f0fdf4',border:'1px solid #86efac',borderRadius:8,
+      padding:'8px 20px',fontWeight:700,fontSize:15,color:'#15803d'}}>
+      Grand Total: ₹{grandTotal.toFixed(2)}
+     </div>
+    </div>
+
+    {err&&<div style={{color:'#dc2626',fontSize:13,marginBottom:12,padding:'9px 14px',
+     background:'#fef2f2',borderRadius:6,border:'1px solid #fecaca'}}>⚠ {err}</div>}
+    {saved&&<div style={{color:'#16a34a',fontSize:13,marginBottom:12,padding:'9px 14px',
+     background:'#f0fdf4',borderRadius:6,border:'1px solid #86efac'}}>✓ Invoice saved successfully!</div>}
+
+    <button type="submit" className="p">Save Invoice</button>
+   </form>}
+
+  </div>
+ );
+}
+
+export function SalesPO(){
+ const[tab,setTab]=useState('create');
+ const[contacts,setContacts]=useState([]),[all,setAll]=useState([]),[n,setN]=useState(0),R=()=>setN(c=>c+1);
+ const today2=new Date();
+ const fmt=d=>`${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
+ const[prefix,setPrefix]=useState('PO');
+ const[poDate,setPoDate]=useState(fmt(today2));
+ const[poNumber,setPoNumber]=useState('');
+ const[selectedContact,setSelectedContact]=useState('');
+ const[contactName,setContactName]=useState('');
+ const[contactGst,setContactGst]=useState('');
+ const[deliveryDate,setDeliveryDate]=useState(fmt(today2));
+ const[kindAtten,setKindAtten]=useState('');
+ const[poText,setPoText]=useState('');
+ const[rows,setRows]=useState([{item:'',qty:'',rate:'',gstPct:'',amt:''}]);
+ const[err,setErr]=useState(''),[saved,setSaved]=useState(false);
+ const[editing,setEditing]=useState(null);
+
+ useEffect(()=>{api('/contacts').then(setContacts).catch(()=>{})},[]);
+ useEffect(()=>{if(tab==='list')api('/sales-po').then(setAll).catch(()=>{})},[tab,n]);
+
+ const pickContact=id=>{
+  setSelectedContact(id);
+  if(!id){setContactName('');setContactGst('');return;}
+  const c=contacts.find(x=>x._id===id);
+  if(c){setContactName(c.companyName||'');setContactGst(c.gstin||'');}
+ };
+
+ const calcRow=(r)=>{
+  const qty=parseFloat(r.qty)||0,rate=parseFloat(r.rate)||0,gst=parseFloat(r.gstPct)||0;
+  const base=+(qty*rate).toFixed(2);
+  const gstAmt=+(base*gst/100).toFixed(2);
+  return{...r,amt:base?(base+gstAmt).toFixed(2):''};
+ };
+ const setRow=(i,k,val)=>setRows(prev=>{const next=[...prev];next[i]={...next[i],[k]:val};if(['qty','rate','gstPct'].includes(k))next[i]=calcRow(next[i]);return next;});
+ const grandTotal=rows.reduce((t,r)=>t+(parseFloat(r.amt)||0),0);
+
+ const resetForm=()=>{
+  setPrefix('PO');setPoDate(fmt(today2));setPoNumber('');setSelectedContact('');setContactName('');
+  setContactGst('');setDeliveryDate(fmt(today2));setKindAtten('');setPoText('');
+  setRows([{item:'',qty:'',rate:'',gstPct:'',amt:''}]);setEditing(null);setErr('');setSaved(false);
+ };
+
+ const startEdit=po=>{
+  setPrefix(po.prefix||'PO');setPoDate(po.poDate||'');setPoNumber(po.poNumber||'');
+  setSelectedContact(po.contactId||'');setContactName(po.contactName||'');setContactGst(po.contactGst||'');
+  setDeliveryDate(po.deliveryDate||'');setKindAtten(po.kindAtten||'');setPoText(po.poText||'');
+  setRows(po.items?.length?po.items:[{item:'',qty:'',rate:'',gstPct:'',amt:''}]);
+  setEditing(po);setErr('');setSaved(false);setTab('create');
+ };
+
+ const save=async e=>{
+  e.preventDefault();setErr('');setSaved(false);
+  const items=rows.filter(r=>r.item||r.qty||r.rate);
+  if(!items.length){setErr('Add at least one item row');return;}
+  try{
+   const body={prefix,poDate,poNumber,contactId:selectedContact,contactName,contactGst,deliveryDate,kindAtten,poText,items:JSON.stringify(items),grandTotal};
+   if(editing)await api('/sales-po/'+editing._id,'PUT',body);
+   else await api('/sales-po','POST',body);
+   setSaved(true);R();
+   if(!editing)resetForm();
+  }catch(x){setErr(x.message);}
+ };
+
+ const fld={padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,width:'100%',boxSizing:'border-box',background:'#fff',height:36,outline:'none'};
+ const F=({label,children})=>(<div style={{display:'flex',flexDirection:'column',gap:3,minWidth:0}}><span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>{label}</span>{children}</div>);
+ const edInp={width:'100%',boxSizing:'border-box',height:32,padding:'0 7px',border:'1px solid #cbd5e1',borderRadius:5,fontSize:12,background:'#fff',outline:'none'};
+ const calcCell={width:'100%',boxSizing:'border-box',height:32,padding:'0 7px',lineHeight:'32px',border:'1px solid #bae6fd',borderRadius:5,fontSize:12,background:'#f0f9ff',color:'#0369a1',fontWeight:600,textAlign:'right'};
+
+ return(
+  <div style={{maxWidth:1200}}>
+   <div className="sub-tabs" style={{marginBottom:14}}>
+    <button className={tab==='create'?'on':''} onClick={()=>{setTab('create');if(!editing)resetForm();}}>📋 {editing?'Edit P.O.':'Create P.O.'}</button>
+    <button className={tab==='list'?'on':''} onClick={()=>setTab('list')}>📄 List P.O.</button>
+   </div>
+
+   {tab==='create'&&(
+    <form onSubmit={save} style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:12,padding:'24px',boxShadow:'0 1px 6px rgba(0,0,0,.07)'}}>
+     <div style={{background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:8,padding:'16px 20px',marginBottom:20}}>
+      <div style={{fontWeight:700,fontSize:12,color:'#475569',marginBottom:14,textTransform:'uppercase',letterSpacing:.6}}>P.O. Details</div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'12px 16px'}}>
+       <F label="P. Prefix"><input style={fld} value={prefix} onChange={e=>setPrefix(e.target.value)}/></F>
+       <F label="P O Date"><input style={fld} value={poDate} onChange={e=>setPoDate(e.target.value)} placeholder="DD-MM-YYYY"/></F>
+       <F label="P O Number"><input style={fld} value={poNumber} onChange={e=>setPoNumber(e.target.value)}/></F>
+       <F label="Select Contact">
+        <select style={fld} value={selectedContact} onChange={e=>pickContact(e.target.value)}>
+         <option value="">Select Contact</option>
+         {contacts.map(c=><option key={c._id} value={c._id}>{c.companyName}</option>)}
+        </select>
+       </F>
+       <F label="Contact Name"><input style={fld} value={contactName} onChange={e=>setContactName(e.target.value)}/></F>
+       <F label="Contact GST Number"><input style={fld} value={contactGst} onChange={e=>setContactGst(e.target.value)} maxLength={15}/></F>
+       <F label="Delivery Date"><input style={fld} value={deliveryDate} onChange={e=>setDeliveryDate(e.target.value)} placeholder="DD-MM-YYYY"/></F>
+       <F label="Kind Atten"><input style={fld} value={kindAtten} onChange={e=>setKindAtten(e.target.value)}/></F>
+       <div style={{gridColumn:'1/-1'}}><F label="PO Text"><textarea style={{...fld,height:'auto',minHeight:64,resize:'vertical'}} value={poText} onChange={e=>setPoText(e.target.value)}/></F></div>
+      </div>
+     </div>
+
+     <div style={{fontWeight:700,fontSize:12,color:'#475569',marginBottom:10,textTransform:'uppercase',letterSpacing:.6}}>Item Details</div>
+     <div style={{overflowX:'auto',border:'1px solid #e2e8f0',borderRadius:8,marginBottom:14}}>
+      <table style={{width:'100%',borderCollapse:'collapse',tableLayout:'fixed'}}>
+       <colgroup><col/><col style={{width:80}}/><col style={{width:90}}/><col style={{width:80}}/><col style={{width:100}}/><col style={{width:36}}/></colgroup>
+       <thead><tr style={{background:'#f1f5f9',borderBottom:'2px solid #cbd5e1'}}>
+        {['Item','Qty','Rate','GST%','Amt',''].map(h=><th key={h} style={{fontSize:11,fontWeight:700,color:'#475569',textTransform:'uppercase',letterSpacing:.4,padding:'0 8px',height:38,textAlign:'left'}}>{h}</th>)}
+       </tr></thead>
+       <tbody>{rows.map((r,i)=>(
+        <tr key={i} style={{background:i%2===0?'#fff':'#fafbff',borderBottom:'1px solid #f1f5f9'}}>
+         <td style={{padding:'6px 8px'}}><input style={edInp} value={r.item} onChange={e=>setRow(i,'item',e.target.value)}/></td>
+         <td style={{padding:'6px 8px'}}><input style={edInp} type="number" min={0} value={r.qty} onChange={e=>setRow(i,'qty',e.target.value)}/></td>
+         <td style={{padding:'6px 8px'}}><input style={edInp} type="number" min={0} value={r.rate} onChange={e=>setRow(i,'rate',e.target.value)}/></td>
+         <td style={{padding:'6px 8px'}}><input style={edInp} type="number" min={0} value={r.gstPct} onChange={e=>setRow(i,'gstPct',e.target.value)}/></td>
+         <td style={{padding:'6px 8px'}}><div style={calcCell}>{r.amt||''}</div></td>
+         <td style={{padding:'6px 8px',textAlign:'center'}}>{rows.length>1&&<button type="button" onClick={()=>setRows(r=>r.filter((_,idx)=>idx!==i))} style={{width:24,height:24,padding:0,fontSize:13,background:'#fee2e2',color:'#b91c1c',border:'1px solid #fecaca',borderRadius:4,cursor:'pointer'}}>✕</button>}</td>
+        </tr>
+       ))}</tbody>
+      </table>
+     </div>
+
+     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:10,marginBottom:18}}>
+      <button type="button" onClick={()=>setRows(r=>[...r,{item:'',qty:'',rate:'',gstPct:'',amt:''}])} style={{padding:'7px 18px',fontSize:13,background:'#f1f5f9',border:'1px solid #cbd5e1',borderRadius:6,cursor:'pointer'}}>+ Add Row</button>
+      <div style={{background:'#f0fdf4',border:'1px solid #86efac',borderRadius:8,padding:'8px 20px',fontWeight:700,fontSize:15,color:'#15803d'}}>Grand Total: ₹{grandTotal.toFixed(2)}</div>
+     </div>
+
+     {err&&<div style={{color:'#dc2626',fontSize:13,marginBottom:12,padding:'9px 14px',background:'#fef2f2',borderRadius:6,border:'1px solid #fecaca'}}>⚠ {err}</div>}
+     {saved&&<div style={{color:'#16a34a',fontSize:13,marginBottom:12,padding:'9px 14px',background:'#f0fdf4',borderRadius:6,border:'1px solid #86efac'}}>✓ P.O. {editing?'updated':'saved'} successfully!</div>}
+     <div style={{display:'flex',gap:8}}>
+      <button type="submit" className="p">{editing?'Update P.O.':'Save P.O.'}</button>
+      {editing&&<button type="button" onClick={resetForm} style={{padding:'8px 18px',borderRadius:6,border:'1px solid #d1d5db',background:'#fff',cursor:'pointer'}}>Cancel</button>}
+     </div>
+    </form>
+   )}
+
+   {tab==='list'&&(
+    <div className="table-wrap">
+     <table><thead><tr><th>P.O. #</th><th>Date</th><th>Contact</th><th>Delivery Date</th><th>Grand Total</th><th>Status</th><th>Actions</th></tr></thead>
+     <tbody>{all.length===0
+      ?<tr><td colSpan={7} style={{textAlign:'center',color:'#6b7280',padding:20}}>No P.O. records found</td></tr>
+      :all.map(po=>(
+       <tr key={po._id}>
+        <td style={{fontWeight:600}}>{(po.prefix||'PO')+'-'+(po.poNumber||'')}</td>
+        <td>{po.poDate||'—'}</td>
+        <td>{po.contactName||'—'}</td>
+        <td>{po.deliveryDate||'—'}</td>
+        <td style={{fontWeight:600}}>₹{(+po.grandTotal||0).toFixed(2)}</td>
+        <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:po.status==='confirmed'?'#dcfce7':po.status==='cancelled'?'#fee2e2':'#f3f4f6',color:po.status==='confirmed'?'#166534':po.status==='cancelled'?'#991b1b':'#374151'}}>{po.status}</span></td>
+        <td style={{display:'flex',gap:4}}>
+         <button onClick={()=>startEdit(po)}>Edit</button>
+         <button onClick={async()=>{if(confirm('Delete?')){await api('/sales-po/'+po._id,'DELETE');R();}}}>Del</button>
+        </td>
+       </tr>
+      ))}
+     </tbody></table>
+    </div>
+   )}
   </div>
  );
 }
