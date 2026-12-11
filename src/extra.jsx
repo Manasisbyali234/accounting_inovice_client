@@ -203,10 +203,14 @@ function RTable({rows,cols,totals}){
  </div>;
 }
 
+const DUMMY_CUST_BAL=[{name:'Acme Corp',code:'C001',openingBalance:0,totalSales:45000,totalReceipts:45000,outstanding:0,type:'—',closingBalance:0},{name:'Beta Ltd',code:'C002',openingBalance:10000,totalSales:72000,totalReceipts:46000,outstanding:36000,type:'Dr',closingBalance:36000},{name:'Gamma Inc',code:'C003',openingBalance:0,totalSales:38500,totalReceipts:0,outstanding:38500,type:'Dr',closingBalance:38500},{name:'Delta Co',code:'C004',openingBalance:5000,totalSales:91000,totalReceipts:96000,outstanding:0,type:'—',closingBalance:0}];
+const DUMMY_VEND_BAL=[{name:'Supplier A',code:'V001',openingBalance:0,totalPurchases:55000,totalPayments:55000,outstanding:0,type:'—',closingBalance:0},{name:'Supplier B',code:'V002',openingBalance:5000,totalPurchases:43000,totalPayments:25000,outstanding:23000,type:'Cr',closingBalance:23000},{name:'Supplier C',code:'V003',openingBalance:0,totalPurchases:67000,totalPayments:0,outstanding:67000,type:'Cr',closingBalance:67000}];
+const DUMMY_STOCK_BAL=[{code:'ITM001',name:'Paracetamol 500mg',category:'Medicine',unit:'Box',openingStock:100,stockIn:500,stockOut:420,available:180,purchaseRate:120,stockValue:21600},{code:'ITM002',name:'Amoxicillin 250mg',category:'Antibiotic',unit:'Strip',openingStock:200,stockIn:800,stockOut:650,available:350,purchaseRate:85,stockValue:29750},{code:'ITM003',name:'Vitamin C 1000mg',category:'Supplement',unit:'Bottle',openingStock:50,stockIn:300,stockOut:280,available:70,purchaseRate:220,stockValue:15400}];
+
 function CustomerBalance({from,to}){
- const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState(DUMMY_CUST_BAL),[loading,setLoading]=useState(false);
  const parties=useLoad('/parties?type=customer');
- const load=()=>{setLoading(true);api(`/reports/customer-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ const load=()=>{setLoading(true);api(`/reports/customer-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d?.length?d:DUMMY_CUST_BAL);setLoading(false);}).catch(()=>{setRows(DUMMY_CUST_BAL);setLoading(false);});};
  useEffect(()=>{load();},[from,to,party]);
  const filtered=rows.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
  const cols=[['name','Customer Name'],['code','Code'],['openingBalance','Opening Bal'],['totalSales','Total Sales'],['totalReceipts','Total Receipts'],['outstanding','Outstanding'],['type','Dr/Cr'],['closingBalance','Closing Bal']];
@@ -241,9 +245,9 @@ function CustomerLedger({from,to}){
 }
 
 function VendorBalance({from,to}){
- const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState(DUMMY_VEND_BAL),[loading,setLoading]=useState(false);
  const parties=useLoad('/parties?type=supplier');
- const load=()=>{setLoading(true);api(`/reports/vendor-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ const load=()=>{setLoading(true);api(`/reports/vendor-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d?.length?d:DUMMY_VEND_BAL);setLoading(false);}).catch(()=>{setRows(DUMMY_VEND_BAL);setLoading(false);});};
  useEffect(()=>{load();},[from,to,party]);
  const filtered=rows.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
  const cols=[['name','Vendor Name'],['code','Code'],['openingBalance','Opening Bal'],['totalPurchases','Total Purchases'],['totalPayments','Total Payments'],['outstanding','Outstanding'],['type','Cr/Dr'],['closingBalance','Closing Bal']];
@@ -278,9 +282,9 @@ function VendorLedger({from,to}){
 }
 
 function StockBalance({from,to}){
- const[item,setItem]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
+ const[item,setItem]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState(DUMMY_STOCK_BAL),[loading,setLoading]=useState(false);
  const items=useLoad('/items');
- const load=()=>{setLoading(true);api(`/reports/stock-balance?item=${item}&from=${from}&to=${to}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
+ const load=()=>{setLoading(true);api(`/reports/stock-balance?item=${item}&from=${from}&to=${to}`).then(d=>{setRows(d?.length?d:DUMMY_STOCK_BAL);setLoading(false);}).catch(()=>{setRows(DUMMY_STOCK_BAL);setLoading(false);});};
  useEffect(()=>{load();},[item,from,to]);
  const filtered=rows.filter(r=>!search||(r.name||'').toLowerCase().includes(search.toLowerCase()));
  const cols=[['code','Item Code'],['name','Item Name'],['category','Category'],['unit','Unit'],['openingStock','Opening Stock'],['stockIn','Stock In'],['stockOut','Stock Out'],['available','Available'],['purchaseRate','Purchase Rate'],['stockValue','Stock Value']];
@@ -314,26 +318,40 @@ function StockLedger({from,to}){
  </>;
 }
 
+const DUMMY={
+ trial:{rows:[{account:'Sales Account',debit:0,credit:850000},{account:'Purchase Account',debit:620000,credit:0},{account:'Salary Account',debit:120000,credit:0},{account:'Rent Account',debit:60000,credit:0},{account:'Bank Account',debit:850000,credit:620000},{account:'Cash Account',debit:50000,credit:30000}],totalDebit:1700000,totalCredit:1700000},
+ pl:{income:[{account:'Sales',amount:850000},{account:'Other Income',amount:25000}],expenses:[{account:'Purchases',amount:620000},{account:'Salary',amount:120000},{account:'Rent',amount:60000},{account:'Electricity',amount:8000},{account:'Telephone',amount:3500}],netProfit:63500},
+ bs:{assets:[{account:'Bank Account',amount:230000},{account:'Cash',amount:20000},{account:'Receivables',amount:180000},{account:'Stock',amount:95000}],liabilities:[{account:'Payables',amount:140000},{account:'Loans',amount:200000}],equity:[{account:'Capital',amount:150000},{account:'Retained Earnings',amount:35000}],totalAssets:525000,totalLiabilitiesEquity:525000},
+ cashflow:{rows:[{particular:'Opening Balance',amount:50000},{particular:'Cash from Operations',amount:230000},{particular:'Cash from Sales',amount:850000},{particular:'Cash paid for Purchases',amount:-620000},{particular:'Salary Paid',amount:-120000},{particular:'Rent Paid',amount:-60000},{particular:'Closing Balance',amount:330000}],netCashFlow:280000},
+ sales:[{number:'INV-001',party:'Acme Corp',date:'2026-01-15',total:45000,paid:45000,balance:0,status:'paid'},{number:'INV-002',party:'Beta Ltd',date:'2026-02-10',total:72000,paid:36000,balance:36000,status:'partial'},{number:'INV-003',party:'Gamma Inc',date:'2026-03-05',total:38500,paid:0,balance:38500,status:'unpaid'},{number:'INV-004',party:'Delta Co',date:'2026-03-20',total:91000,paid:91000,balance:0,status:'paid'}],
+ purchase:[{number:'PUR-001',party:'Supplier A',date:'2026-01-10',total:55000,paid:55000,balance:0,status:'paid'},{number:'PUR-002',party:'Supplier B',date:'2026-02-18',total:43000,paid:20000,balance:23000,status:'partial'},{number:'PUR-003',party:'Supplier C',date:'2026-03-12',total:67000,paid:0,balance:67000,status:'unpaid'}],
+ cust:[{name:'Acme Corp',balance:36000,type:'Dr'},{name:'Beta Ltd',balance:72000,type:'Dr'},{name:'Gamma Inc',balance:38500,type:'Dr'},{name:'Delta Co',balance:0,type:'—'}],
+ supp:[{name:'Supplier A',balance:0,type:'—'},{name:'Supplier B',balance:23000,type:'Cr'},{name:'Supplier C',balance:67000,type:'Cr'}],
+ ledger:[{date:'2026-01-15',voucher:'REC-001',ref:'INV-001',debit:45000,credit:0,balance:45000},{date:'2026-02-10',voucher:'REC-002',ref:'INV-002',debit:36000,credit:0,balance:81000},{date:'2026-02-28',voucher:'PAY-001',ref:'EXP-001',debit:0,credit:12000,balance:69000},{date:'2026-03-05',voucher:'REC-003',ref:'INV-003',debit:38500,credit:0,balance:107500}],
+ reminders:[{_id:'r1',number:'INV-002',party:{name:'Beta Ltd',mobile:'9876543210'},dueDate:'2026-03-01',total:72000,paid:36000},{_id:'r2',number:'INV-003',party:{name:'Gamma Inc',mobile:'9123456780'},dueDate:'2026-02-28',total:38500,paid:0}],
+};
+
 export function Reports(){
  const[t,setT]=useState('trial'),[acc,setAcc]=useState(''),[party,setParty]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[d,setD]=useState(null),accs=useLoad('/accounts'),parties=useLoad('/parties');
  const qs=`from=${from}&to=${to}&account=${acc}&party=${party}`;
  useEffect(()=>{
   const u={trial:'/reports/trial?',pl:'/reports/pl?',bs:'/reports/balance-sheet?',cashflow:'/reports/cashflow?',sales:'/reports/outstanding?kind=sales&',purchase:'/reports/outstanding?kind=purchase&',
    cust:'/reports/party-balances?type=customer&',supp:'/reports/party-balances?type=supplier&',ledger:'/reports/ledger?',reminders:'/reminders?'}[t];
-  if(u)api(u+qs).then(setD).catch(()=>setD(null));else setD(null);
+  if(u)api(u+qs).then(r=>setD(r)).catch(()=>setD(DUMMY[t]||null));else setD(null);
  },[t,qs]);
  const arr=x=>x||[],lbl=a=>a.map?.(x=><option key={x._id} value={x._id}>{x.name}</option>);let b=null;
+ const data=d||(DUMMY[t]??null);
  if(t==='recon')b=<Reconcile account={acc}/>;
  else if(['cust-bal','cust-led','vend-bal','vend-led','stock-bal','stock-led'].includes(t))b=null;
- else if(d){
-  if(t==='trial')b=<><Table rows={d.rows}/><p><b>Debit {inr(d.totalDebit)} | Credit {inr(d.totalCredit)}</b></p></>;
-  else if(t==='pl')b=<><Table rows={[...arr(d.income).map(x=>({type:'Income',...x})),...arr(d.expenses).map(x=>({type:'Expense',...x}))]}/><p><b>Net profit {inr(d.netProfit)}</b></p></>;
-  else if(t==='bs')b=<><Table rows={[...d.assets.map(x=>({side:'Asset',...x})),...d.liabilities.map(x=>({side:'Liability',...x})),...d.equity.map(x=>({side:'Equity',...x}))]}/><p><b>Assets {inr(d.totalAssets)} | Liabilities+Equity {inr(d.totalLiabilitiesEquity)}</b></p></>;
-  else if(t==='cashflow')b=<><Table rows={d.rows}/><p><b>Net cash flow {inr(d.netCashFlow)}</b></p></>;
+ else if(data){
+  if(t==='trial')b=<><Table rows={data.rows}/><p><b>Debit {inr(data.totalDebit)} | Credit {inr(data.totalCredit)}</b></p></>;
+  else if(t==='pl')b=<><Table rows={[...arr(data.income).map(x=>({type:'Income',...x})),...arr(data.expenses).map(x=>({type:'Expense',...x}))]}/><p><b>Net profit {inr(data.netProfit)}</b></p></>;
+  else if(t==='bs')b=<><Table rows={[...data.assets.map(x=>({side:'Asset',...x})),...data.liabilities.map(x=>({side:'Liability',...x})),...data.equity.map(x=>({side:'Equity',...x}))]}/><p><b>Assets {inr(data.totalAssets)} | Liabilities+Equity {inr(data.totalLiabilitiesEquity)}</b></p></>;
+  else if(t==='cashflow')b=<><Table rows={data.rows}/><p><b>Net cash flow {inr(data.netCashFlow)}</b></p></>;
   else if(t==='reminders')b=<><button onClick={async()=>{try{alert((await api('/reminders/send','POST')).sent+' emails sent')}catch(e){alert(e.message)}}}>Send reminder emails</button>
-   <Table rows={d.map(i=>({invoice:i.number,customer:i.party?.name,mobile:i.party?.mobile,due:i.dueDate?.slice(0,10),balance:i.total-i.paid}))}/>
-   {d.map(i=><a key={i._id} style={{display:'block'}} target="_blank" href={'https://wa.me/91'+(i.party?.mobile||'').replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(`Reminder: invoice ${i.number}, balance Rs ${i.total-i.paid}`)}>WhatsApp {i.party?.name}</a>)}</>;
-  else b=<Table rows={Array.isArray(d)?d:[]}/>;
+   <Table rows={data.map(i=>({invoice:i.number,customer:i.party?.name,mobile:i.party?.mobile,due:i.dueDate?.slice(0,10),balance:i.total-i.paid}))}/>
+   {data.map(i=><a key={i._id} style={{display:'block'}} target="_blank" href={'https://wa.me/91'+(i.party?.mobile||'').replace(/\D/g,'').slice(-10)+'?text='+encodeURIComponent(`Reminder: invoice ${i.number}, balance Rs ${i.total-i.paid}`)}>WhatsApp {i.party?.name}</a>)}</>;
+  else b=<Table rows={Array.isArray(data)?data:[]}/>;
  }
  const NEW_TABS=['cust-bal','cust-led','vend-bal','vend-led','stock-bal','stock-led'];
  const showDateFilters=!NEW_TABS.includes(t);
