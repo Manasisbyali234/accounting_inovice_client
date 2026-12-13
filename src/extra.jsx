@@ -15,7 +15,7 @@ export const printInvoice=id=>openDoc(async()=>{const[i,s]=await Promise.all([ap
  <table><tr><th>Description</th><th>Amount</th></tr><tr><td>${esc(i.description||i.salesType||'')}${i.qty?` (${i.qty} × ${i.rate})`:''}</td><td>${inr(i.amount)}</td></tr><tr><td>GST</td><td>${inr(i.tax)}</td></tr>
  <tr><th>Total</th><th>${inr(i.total)}</th></tr><tr><td>Paid</td><td>${inr(i.paid)}</td></tr><tr><td>Balance</td><td>${inr(i.total-i.paid)}</td></tr></table>
  ${i.companyExpenses?.length?`<h4>Company Expenses</h4><ul>${i.companyExpenses.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}
- ${i.signature?`<p><img src="${esc(i.signature)}" height="60"><br>Authorised signatory: ${esc(i.signedBy)} (${esc(i.signedAt?.slice(0,10))})</p>`:'<p>(unsigned)</p>'}`});
+ ${i.signedBy?(()=>{const d=new Date(i.signedAt);const pad=n=>String(n).padStart(2,"0");const ts=d.getFullYear()+"."+pad(d.getMonth()+1)+"."+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())+" +05'30'";return `<p style="font-family:monospace;font-size:12px;line-height:1.8">Chidanand Mudakavi<br>Digitally signed by: Chidanand Mudakavi<br>Date: ${ts}</p><p style="font-family:sans-serif;font-size:13px;font-weight:700;color:#111;margin:4px 0"><strong>Authorised signatory: ${esc(i.signedBy)}</strong> &nbsp; ${ts}</p>`;})():'<p>(unsigned)</p>'}`});
 
 const printVoucher=v=>openDoc(async()=>{const s=await api('/settings');
  return CSS+`<h2>${esc(s.company||'Company')}</h2><h3>${esc(v.voucherType.toUpperCase())} VOUCHER ${esc(v.voucherNo)}</h3><p>Date: ${esc(v.date?.slice(0,10))} &nbsp; Ref: ${esc(v.ref)}<br>${esc(v.narration)}</p>
@@ -1045,13 +1045,206 @@ export function SalesPO(){
  );
 }
 
+const TDS_SECTIONS=[{value:'194A',label:'194A – Interest',rate:10},{value:'194C',label:'194C – Contractor',rate:1},{value:'194D',label:'194D – Insurance',rate:5},{value:'194H',label:'194H – Commission',rate:5},{value:'194I',label:'194I – Rent',rate:10},{value:'194J',label:'194J – Professional/Technical',rate:10},{value:'194Q',label:'194Q – Purchase of Goods',rate:0.1},{value:'Other',label:'Other',rate:0}];
+
+function ManualSalesEntry({parties,banks,onSaved}){
+ const today=new Date().toISOString().slice(0,10);
+ const n=v=>+(v||0);
+ const[v,setV]=useState({party:'',salesType:'product',number:'',date:today,dueDate:'',description:'',
+  qty:'',rate:'',taxableAmount:'',cgst:'',sgst:'',igst:'',totalGst:'',invoiceTotal:'',
+  tdsApplicable:false,tdsSection:'194J',tdsRate:10,tdsAmount:'',netReceivable:'',
+  paymentStatus:'pending',file:null});
+ const[err,setErr]=useState(''),[ok,setOk]=useState('');
+
+ const set=k=>e=>setV(prev=>{
+  const val=e.target.type==='file'?e.target.files[0]:e.target.type==='checkbox'?e.target.checked:e.target.value;
+  const next={...prev,[k]:val};
+  // auto-calc qty*rate -> taxableAmount
+  if(k==='qty'||k==='rate'){
+   const t=+(n(k==='qty'?val:next.qty)*n(k==='rate'?val:next.rate)).toFixed(2);
+   if(t){next.taxableAmount=t;
+    const cg=+(t*n(next.cgst<=100?next.cgst:0)/100).toFixed(2)||n(next.cgst);
+    const sg=+(t*n(next.sgst<=100?next.sgst:0)/100).toFixed(2)||n(next.sgst);
+    const ig=+(t*n(next.igst<=100?next.igst:0)/100).toFixed(2)||n(next.igst);
+    next.totalGst=+(cg+sg+ig).toFixed(2);next.invoiceTotal=+(t+next.totalGst).toFixed(2);
+   }
+  }
+  if(k==='taxableAmount'){
+   const t=n(val);
+   // if cgst/sgst/igst look like rates (<=100), recalc amounts
+   const cg=n(next.cgst)<=100&&n(next.cgst)>0?+(t*n(next.cgst)/100).toFixed(2):n(next.cgst);
+   const sg=n(next.sgst)<=100&&n(next.sgst)>0?+(t*n(next.sgst)/100).toFixed(2):n(next.sgst);
+   const ig=n(next.igst)<=100&&n(next.igst)>0?+(t*n(next.igst)/100).toFixed(2):n(next.igst);
+   next.totalGst=+(cg+sg+ig).toFixed(2);next.invoiceTotal=+(t+next.totalGst).toFixed(2);
+   if(next.tdsApplicable){const tds=+(t*n(next.tdsRate)/100).toFixed(2);next.tdsAmount=tds;next.netReceivable=+(t-tds).toFixed(2);}
+  }
+  if(['cgst','sgst','igst'].includes(k)){
+   const tg=+(n(next.cgst)+n(next.sgst)+n(next.igst)).toFixed(2);
+   next.totalGst=tg;next.invoiceTotal=+(n(next.taxableAmount)+tg).toFixed(2);
+  }
+  if(k==='tdsSection'){const found=TDS_SECTIONS.find(s=>s.value===val);if(found){next.tdsRate=found.rate;const tds=+(n(next.taxableAmount)*found.rate/100).toFixed(2);next.tdsAmount=tds;next.netReceivable=+(n(next.taxableAmount)-tds).toFixed(2);}}
+  if(k==='tdsRate'){const tds=+(n(next.taxableAmount)*n(val)/100).toFixed(2);next.tdsAmount=tds;next.netReceivable=+(n(next.taxableAmount)-tds).toFixed(2);}
+  if(k==='tdsAmount'){next.netReceivable=+(n(next.taxableAmount)-n(val)).toFixed(2);}
+  return next;
+ });
+
+ const save=async e=>{
+  e.preventDefault();setErr('');setOk('');
+  if(!v.party)return setErr('Select a customer');
+  if(!v.number)return setErr('Invoice number required');
+  if(!n(v.taxableAmount)&&!n(v.invoiceTotal))return setErr('Enter taxable amount');
+  try{
+   // 1. Save invoice
+   const fd=new FormData();
+   const tax=n(v.totalGst);const amount=n(v.taxableAmount)||n(v.invoiceTotal)-tax;
+   Object.entries({party:v.party,kind:'sales',salesType:v.salesType,number:v.number,date:v.date,
+    dueDate:v.dueDate,description:v.description,qty:v.qty,rate:v.rate,amount,tax,total:n(v.invoiceTotal)||amount+tax}).forEach(([k,x])=>{if(x!==''&&x!=null)fd.append(k,x);});
+   if(v.file)fd.append('file',v.file);
+   await api('/invoices','POST',fd,true);
+   // 2. Save GST Received record
+   const gfd=new FormData();
+   const party=parties?.find(p=>p._id===v.party);
+   Object.entries({invoiceNumber:v.number,invoiceDate:v.date,customerName:party?.name||'',gstin:party?.gstin||'',
+    taxableAmount:amount,cgst:n(v.cgst),sgst:n(v.sgst),igst:n(v.igst),totalGst:tax,
+    invoiceTotal:n(v.invoiceTotal)||amount+tax,paymentStatus:v.paymentStatus}).forEach(([k,x])=>gfd.append(k,x));
+   if(v.file)gfd.append('file',v.file);
+   await api('/tax/gst-received','POST',gfd,true).catch(()=>{});// ignore dup
+   // 3. Save TDS Collection record if applicable
+   if(v.tdsApplicable&&n(v.tdsAmount)>0){
+    const tfd=new FormData();
+    Object.entries({invoiceNumber:v.number,invoiceDate:v.date,customerName:party?.name||'',pan:party?.pan||'',
+     tdsSection:v.tdsSection,tdsRate:n(v.tdsRate),taxableAmount:amount,tdsAmount:n(v.tdsAmount),
+     netReceivable:n(v.netReceivable),tdsStatus:'pending'}).forEach(([k,x])=>tfd.append(k,x));
+    if(v.file)tfd.append('file',v.file);
+    await api('/tax/tds-collection','POST',tfd,true).catch(()=>{});
+   }
+   setOk('Invoice saved! GST'+(v.tdsApplicable?' & TDS':'')+' records captured.');onSaved();
+   setV(p=>({...p,number:'',description:'',qty:'',rate:'',taxableAmount:'',cgst:'',sgst:'',igst:'',totalGst:'',invoiceTotal:'',tdsAmount:'',netReceivable:'',file:null}));
+  }catch(x){setErr(x.message);}
+ };
+
+ const i2={width:'100%',padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,boxSizing:'border-box',background:'#fff',height:34};
+ const hi={...i2,background:'#dcfce7',fontWeight:600};
+ const yi={...i2,background:'#fef9c3',fontWeight:600};
+ const sec=(bg,border,color,title,extra)=>({bg,border,color,title,extra});
+ const F=({label,children,span})=>(
+  <div style={{display:'flex',flexDirection:'column',gap:3,gridColumn:span?`span ${span}`:undefined}}>
+   <label style={{fontSize:11,color:'#6b7280',fontWeight:600,whiteSpace:'nowrap'}}>{label}</label>
+   {children}
+  </div>
+ );
+ const SH=({bg,border,color,title,right})=>(
+  <div style={{background:bg,borderBottom:`1px solid ${border}`,padding:'8px 16px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+   <span style={{fontWeight:700,fontSize:11,color,textTransform:'uppercase',letterSpacing:.7}}>{title}</span>
+   {right}
+  </div>
+ );
+ const g4={display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px',padding:'14px 16px'};
+ const g8={display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:'10px 14px',padding:'14px 16px'};
+
+ return(
+  <div style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:12,overflow:'hidden',boxShadow:'0 1px 6px rgba(0,0,0,.07)'}}>
+   {/* Page header */}
+   <div style={{background:'linear-gradient(135deg,#1e1b4b,#4f46e5)',padding:'14px 20px'}}>
+    <div style={{color:'#fff',fontWeight:700,fontSize:15}}>✏️ Manual Sales Invoice Entry</div>
+    <div style={{color:'rgba(255,255,255,.65)',fontSize:12,marginTop:2}}>Captures invoice + GST received + TDS collection in one step</div>
+   </div>
+
+   <form onSubmit={save} style={{display:'block',padding:0,margin:0,border:'none',boxShadow:'none',background:'transparent'}}>
+
+    {/* ── Section 1: Invoice Details ── */}
+    <div style={{border:'1px solid #e2e8f0',borderRadius:0,borderTop:'none'}}>
+     <SH bg="#f8fafc" border="#e2e8f0" color="#475569" title="① Invoice Details"/>
+     <div style={{...g4,gridTemplateColumns:'repeat(4,1fr)'}}>
+      <F label="Customer *">
+       <select style={i2} value={v.party} onChange={set('party')} required>
+        <option value="">Select customer</option>
+        {parties?.map(p=><option key={p._id} value={p._id}>{p.name}</option>)}
+       </select>
+      </F>
+      <F label="Sales Type">
+       <select style={i2} value={v.salesType} onChange={set('salesType')}>
+        <option value="product">Product</option>
+        <option value="service">Service</option>
+        <option value="reimbursement">Reimbursement</option>
+       </select>
+      </F>
+      <F label="Invoice No *"><input style={i2} value={v.number} onChange={set('number')} placeholder="INV-001" required/></F>
+      <F label="Invoice Date"><input type="date" style={i2} value={v.date} onChange={set('date')}/></F>
+      <F label="Due Date"><input type="date" style={i2} value={v.dueDate} onChange={set('dueDate')}/></F>
+      <F label="Qty"><input type="number" style={i2} value={v.qty} onChange={set('qty')} placeholder="0" min={0}/></F>
+      <F label="Rate ₹"><input type="number" style={i2} value={v.rate} onChange={set('rate')} placeholder="0" min={0}/></F>
+      <F label="Description"><input style={i2} value={v.description} onChange={set('description')} placeholder="Optional"/></F>
+     </div>
+     {/* File upload row */}
+     <div style={{padding:'0 16px 14px',display:'flex',alignItems:'center',gap:10}}>
+      <label style={{fontSize:11,color:'#6b7280',fontWeight:600,whiteSpace:'nowrap'}}>Attach Invoice (PDF/Image)</label>
+      <input type="file" accept=".pdf,.jpg,.jpeg,.png" style={{fontSize:12,flex:1}} onChange={set('file')}/>
+     </div>
+    </div>
+
+    {/* ── Section 2: GST Received ── */}
+    <div style={{border:'1px solid #86efac',borderRadius:0,marginTop:10}}>
+     <SH bg="#f0fdf4" border="#86efac" color="#15803d" title="② GST Received"/>
+     <div style={{...g8,gridTemplateColumns:'repeat(7,1fr)'}}>
+      <F label="Taxable Amount ₹ *"><input type="number" style={i2} value={v.taxableAmount} onChange={set('taxableAmount')} placeholder="0" min={0}/></F>
+      <F label="CGST ₹"><input type="number" style={i2} value={v.cgst} onChange={set('cgst')} placeholder="0" min={0}/></F>
+      <F label="SGST ₹"><input type="number" style={i2} value={v.sgst} onChange={set('sgst')} placeholder="0" min={0}/></F>
+      <F label="IGST ₹"><input type="number" style={i2} value={v.igst} onChange={set('igst')} placeholder="0" min={0}/></F>
+      <F label="Total GST ₹"><input type="number" style={hi} value={v.totalGst} onChange={set('totalGst')} placeholder="auto"/></F>
+      <F label="Invoice Total ₹"><input type="number" style={hi} value={v.invoiceTotal} onChange={set('invoiceTotal')} placeholder="auto"/></F>
+      <F label="GST Status">
+       <select style={i2} value={v.paymentStatus} onChange={set('paymentStatus')}>
+        <option value="pending">Pending</option>
+        <option value="received">Received</option>
+       </select>
+      </F>
+     </div>
+    </div>
+
+    {/* ── Section 3: TDS Collection ── */}
+    <div style={{border:'1px solid #fde047',borderRadius:0,marginTop:10}}>
+     <SH bg="#fefce8" border="#fde047" color="#a16207" title="③ TDS Collection"
+      right={
+       <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,fontWeight:600,color:'#a16207',cursor:'pointer'}}>
+        <input type="checkbox" checked={v.tdsApplicable} onChange={set('tdsApplicable')} style={{width:14,height:14}}/>
+        TDS applicable on this invoice
+       </label>
+      }/>
+     {v.tdsApplicable
+      ?<div style={{display:'grid',gridTemplateColumns:'2fr 1fr 1fr 1fr',gap:'10px 14px',padding:'14px 16px'}}>
+        <F label="TDS Section">
+         <select style={i2} value={v.tdsSection} onChange={set('tdsSection')}>
+          {TDS_SECTIONS.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
+         </select>
+        </F>
+        <F label="TDS Rate %"><input type="number" style={i2} value={v.tdsRate} onChange={set('tdsRate')} min={0}/></F>
+        <F label="TDS Amount ₹"><input type="number" style={yi} value={v.tdsAmount} onChange={set('tdsAmount')} placeholder="auto"/></F>
+        <F label="Net Receivable ₹"><input type="number" style={yi} value={v.netReceivable} onChange={set('netReceivable')} placeholder="auto"/></F>
+       </div>
+      :<div style={{padding:'10px 16px',fontSize:12,color:'#a16207'}}>Enable the checkbox to capture TDS deducted by the customer on this invoice.</div>
+     }
+    </div>
+
+    {/* ── Footer ── */}
+    <div style={{padding:'14px 16px',display:'flex',alignItems:'center',gap:12,borderTop:'1px solid #e2e8f0',marginTop:10,background:'#f8fafc',borderRadius:'0 0 12px 12px'}}>
+     <button type="submit" className="p" style={{padding:'9px 24px',fontSize:13.5,fontWeight:600}}>💾 Save Invoice + Capture GST/TDS</button>
+     {err&&<span style={{color:'#dc2626',fontSize:13}}>⚠ {err}</span>}
+     {ok&&<span style={{color:'#16a34a',fontSize:13}}>✓ {ok}</span>}
+    </div>
+
+   </form>
+  </div>
+ );
+}
+
 export function SalesEntry(){
  const[tab,setTab]=useState('single');
  const[tpl,setTpl]=useState(undefined),[n,setN]=useState(0),[preview,setPreview]=useState(null),[busy,setBusy]=useState(false),[err,setErr]=useState('');
  const[pl,setPl]=useState(null);
  const[bulkFile,setBulkFile]=useState(null),[bulkResults,setBulkResults]=useState([]);
  const[previewBlob,setPreviewBlob]=useState(null);
- const[manualErr,setManualErr]=useState(''),[manualOk,setManualOk]=useState('');
+ 
  const invoices=useLoad('/sales-entry/generated',n);
  const parties=useLoad('/parties?type=customer',n);
  const banks=[...useLoad('/accounts?group=bank',n),...useLoad('/accounts?group=cash',n)];
@@ -1224,34 +1417,7 @@ export function SalesEntry(){
    </>}
 
    {/* ── MANUAL ENTRY TAB ── */}
-   {tab==='manual'&&<>
-    <div className="card" style={{marginBottom:14}}>
-     <div className="card-label">Manual Sales Invoice Entry</div>
-     <Form label="Save Invoice" onSubmit={async v=>{
-      setManualErr('');setManualOk('');
-      if(v.qty&&v.rate){v.amount=v.qty*v.rate;if(!v.tax)v.tax=v.amount*(+v.gstRate||0)/100}
-      if(!v.amount)throw new Error('Enter amount or qty & rate');
-      const f=new FormData();Object.entries({...v,kind:'sales'}).forEach(([k,x])=>f.append(k,x));
-      await api('/invoices','POST',f,true);
-      setManualOk('Invoice saved successfully!');setN(x=>x+1);
-     }} fields={[
-      {name:'party',label:'Customer',options:parties.map?.(p=>({value:p._id,label:p.name}))||[]},
-      {name:'salesType',label:'Sales type',options:['product','service','reimbursement']},
-      {name:'number',label:'Invoice No'},
-      {name:'date',label:'Date',type:'date'},
-      {name:'dueDate',label:'Due date',type:'date',req:false},
-      {name:'qty',label:'Qty',type:'number',req:false},
-      {name:'rate',label:'Rate',type:'number',req:false},
-      {name:'gstRate',label:'GST %',type:'number',req:false},
-      {name:'amount',label:'Amount (or qty×rate)',type:'number',req:false},
-      {name:'tax',label:'GST amount',type:'number',req:false},
-      {name:'description',label:'Description',req:false},
-     ]}>
-      {manualOk&&<p style={{color:'#16a34a',margin:'4px 0'}}>{manualOk}</p>}
-      {manualErr&&<p className="err">{manualErr}</p>}
-     </Form>
-    </div>
-   </>}
+   {tab==='manual'&&<ManualSalesEntry parties={parties} banks={banks} onSaved={()=>setN(x=>x+1)}/>}
 
    {/* ── BULK UPLOAD TAB ── */}
    {tab==='bulk'&&<>

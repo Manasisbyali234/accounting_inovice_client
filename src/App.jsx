@@ -147,7 +147,7 @@ function SectionBox({title,children,open,onToggle}){
    <div onClick={onToggle} style={{padding:'10px 14px',background:'#f8fafc',borderRadius:open?'8px 8px 0 0':'8px',cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'center',fontWeight:600,fontSize:13,color:'#374151'}}>
     {title}<span style={{fontSize:11,color:'#6b7280'}}>{open?'▲':'▼'}</span>
    </div>
-   {open&&<div style={{padding:'14px',display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:'10px 14px'}}>{children}</div>}
+   {open&&<div style={{padding:'14px',display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>{children}</div>}
   </div>
  );
 }
@@ -201,7 +201,7 @@ function PartyForm({initial,onSave,onCancel}){
  };
 
  return(
-  <form onSubmit={submit} style={{maxWidth:900}}>
+  <form onSubmit={submit} style={{maxWidth:'100%'}}>
    <SectionBox title="1. Basic Information" open={open.basic} onToggle={()=>tog('basic')}>
     <FField label="Type"><select style={sel} value={v.type} onChange={e=>set('type',e.target.value)}><option value="customer">Customer</option><option value="supplier">Supplier</option></select></FField>
     <FField label="Business / Company Name"><input style={inp} value={v.name} onChange={e=>set('name',e.target.value)} placeholder="Company name"/></FField>
@@ -216,7 +216,16 @@ function PartyForm({initial,onSave,onCancel}){
     <FField label="Opening Balance (₹)"><input style={inp} type="number" value={v.openingBalance} onChange={e=>set('openingBalance',e.target.value)}/></FField>
    </SectionBox>
 
-   <SectionBox title="2. Address Details" open={open.addr} onToggle={()=>tog('addr')}>
+   <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
+    {[['addr','2. Address Details'],['contact','3. Contact Details'],['gst','4. GST & Tax Details'],['owner','5. Owner / Manager Details'],['bank','6. Bank Details'],['docs','7. Document Upload']].map(([k,title])=>(
+     <button key={k} type="button" onClick={()=>tog(k)}
+      style={{padding:'7px 14px',borderRadius:6,border:'1px solid #e2e8f0',background:open[k]?'#4f46e5':'#f8fafc',color:open[k]?'#fff':'#374151',fontWeight:600,fontSize:12,cursor:'pointer',whiteSpace:'nowrap'}}>
+      {title} {open[k]?'▲':'▼'}
+     </button>
+    ))}
+   </div>
+
+   {open.addr&&<div style={{border:'1px solid #e2e8f0',borderRadius:8,marginBottom:10,padding:14,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>
     <FField label="Door / Building No"><input style={inp} value={v.address.doorNo} onChange={e=>setAddr('doorNo',e.target.value)}/></FField>
     <FField label="Street Name"><input style={inp} value={v.address.street} onChange={e=>setAddr('street',e.target.value)}/></FField>
     <FField label="Area / Locality"><input style={inp} value={v.address.area} onChange={e=>setAddr('area',e.target.value)}/></FField>
@@ -226,9 +235,9 @@ function PartyForm({initial,onSave,onCancel}){
     <FField label="Country"><input style={inp} value={v.address.country} onChange={e=>setAddr('country',e.target.value)}/></FField>
     <FField label="PIN Code"><input style={inp} value={v.address.pinCode} onChange={e=>setAddr('pinCode',e.target.value)} maxLength={6} placeholder="6-digit PIN"/></FField>
     <div style={{gridColumn:'1/-1'}}><FField label="Complete Address"><textarea style={{...inp,resize:'vertical',minHeight:60}} value={v.address.full} onChange={e=>setAddr('full',e.target.value)} placeholder="Full address (auto or manual)"/></FField></div>
-   </SectionBox>
+   </div>}
 
-   <SectionBox title="3. Contact Details" open={open.contact} onToggle={()=>tog('contact')}>
+   {open.contact&&<div style={{border:'1px solid #e2e8f0',borderRadius:8,marginBottom:10,padding:14,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>
     <FField label="Primary Mobile"><input style={inp} value={v.mobile} onChange={e=>set('mobile',e.target.value)} placeholder="10-digit mobile"/></FField>
     <FField label="Alternate Mobile"><input style={inp} value={v.alternateMobile} onChange={e=>set('alternateMobile',e.target.value)}/></FField>
     <FField label="Owner Contact"><input style={inp} value={v.ownerMobile} onChange={e=>set('ownerMobile',e.target.value)}/></FField>
@@ -237,9 +246,9 @@ function PartyForm({initial,onSave,onCancel}){
     <FField label="Email Address"><input style={inp} type="email" value={v.email} onChange={e=>set('email',e.target.value)}/></FField>
     <FField label="Website"><input style={inp} value={v.website} onChange={e=>set('website',e.target.value)} placeholder="https://"/></FField>
     <FField label="Emergency / Additional Contact"><input style={inp} value={v.emergencyContact} onChange={e=>set('emergencyContact',e.target.value)}/></FField>
-   </SectionBox>
+   </div>}
 
-   <SectionBox title="4. GST & Tax Details" open={open.gst} onToggle={()=>tog('gst')}>
+   {open.gst&&<div style={{border:'1px solid #e2e8f0',borderRadius:8,marginBottom:10,padding:14,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>
     <FField label="GST Registration Type"><select style={sel} value={v.gstRegType} onChange={e=>set('gstRegType',e.target.value)}><option value="unregistered">Unregistered</option><option value="registered">Registered</option><option value="composition">Composition</option></select></FField>
     <FField label="GSTIN"><input style={inp} value={v.gstin} onChange={e=>onGstinChange(e.target.value)} placeholder="15-char GSTIN" maxLength={15}/></FField>
     <FField label="PAN Number"><input style={inp} value={v.pan} onChange={e=>set('pan',e.target.value.toUpperCase())} placeholder="ABCDE1234F" maxLength={10}/></FField>
@@ -248,9 +257,9 @@ function PartyForm({initial,onSave,onCancel}){
     <FField label="Taxpayer Type"><input style={inp} value={v.taxpayerType} onChange={e=>set('taxpayerType',e.target.value)} placeholder="e.g. Regular, SEZ"/></FField>
     <FField label="TDS Applicable"><select style={sel} value={v.tdsApplicable?'yes':'no'} onChange={e=>set('tdsApplicable',e.target.value==='yes')}><option value="no">No</option><option value="yes">Yes</option></select></FField>
     {v.tdsApplicable&&<FField label="TDS Section"><input style={inp} value={v.tdsSection} onChange={e=>set('tdsSection',e.target.value)} placeholder="e.g. 194C"/></FField>}
-   </SectionBox>
+   </div>}
 
-   <SectionBox title="5. Owner / Manager Details" open={open.owner} onToggle={()=>tog('owner')}>
+   {open.owner&&<div style={{border:'1px solid #e2e8f0',borderRadius:8,marginBottom:10,padding:14,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>
     <FField label="Owner Full Name"><input style={inp} value={v.ownerFullName} onChange={e=>set('ownerFullName',e.target.value)}/></FField>
     <FField label="Owner Aadhaar (optional — stored masked)"><input style={inp} value={v.ownerAadhaar} onChange={e=>set('ownerAadhaar',e.target.value)} placeholder="XXXX XXXX XXXX" maxLength={14}/></FField>
     <FField label="Owner PAN"><input style={inp} value={v.ownerPan} onChange={e=>set('ownerPan',e.target.value.toUpperCase())} maxLength={10}/></FField>
@@ -258,9 +267,9 @@ function PartyForm({initial,onSave,onCancel}){
     <FField label="Manager Contact"><input style={inp} value={v.managerContact} onChange={e=>set('managerContact',e.target.value)}/></FField>
     <FField label="Authorized Person Name"><input style={inp} value={v.authorizedPerson} onChange={e=>set('authorizedPerson',e.target.value)}/></FField>
     <FField label="Authorized Person Designation"><input style={inp} value={v.authorizedDesignation} onChange={e=>set('authorizedDesignation',e.target.value)}/></FField>
-   </SectionBox>
+   </div>}
 
-   <SectionBox title="6. Bank Details" open={open.bank} onToggle={()=>tog('bank')}>
+   {open.bank&&<div style={{border:'1px solid #e2e8f0',borderRadius:8,marginBottom:10,padding:14,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>
     <FField label="Account Holder Name"><input style={inp} value={v.bank.holderName} onChange={e=>setBank('holderName',e.target.value)}/></FField>
     <FField label="Bank Name"><input style={inp} value={v.bank.bankName} onChange={e=>setBank('bankName',e.target.value)}/></FField>
     <FField label="Branch Name"><input style={inp} value={v.bank.branch} onChange={e=>setBank('branch',e.target.value)}/></FField>
@@ -268,18 +277,18 @@ function PartyForm({initial,onSave,onCancel}){
     <FField label="IFSC Code"><input style={inp} value={v.bank.ifsc} onChange={e=>setBank('ifsc',e.target.value.toUpperCase())}/></FField>
     <FField label="Account Type"><select style={sel} value={v.bank.accountType} onChange={e=>setBank('accountType',e.target.value)}><option value="">Select</option><option>Savings</option><option>Current</option><option>OD</option><option>CC</option></select></FField>
     <FField label="UPI ID (optional)"><input style={inp} value={v.bank.upiId} onChange={e=>setBank('upiId',e.target.value)}/></FField>
-   </SectionBox>
+   </div>}
 
-   <SectionBox title="7. Document Upload" open={open.docs} onToggle={()=>tog('docs')}>
+   {open.docs&&<div style={{border:'1px solid #e2e8f0',borderRadius:8,marginBottom:10,padding:14,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>
     {[['gstCert','GST Certificate'],['panCard','PAN Card'],['aadhaarDoc','Aadhaar Document (optional)'],['regCert','Business Registration Certificate'],['shopLicense','Shop / Establishment License'],['cancelledCheque','Cancelled Cheque'],['others','Other Documents']].map(([k,lbl])=>(
      <FField key={k} label={lbl}>
       <input type="file" accept=".pdf,.jpg,.jpeg,.png" style={{fontSize:12}} onChange={e=>setFile(k,e.target.files[0])}/>
       {initial?.docs?.[k]&&<a href={initial.docs[k]} target="_blank" style={{fontSize:11,color:'#4f46e5'}}>View existing</a>}
      </FField>
     ))}
-   </SectionBox>
+   </div>}
 
-   {err&&<div style={{color:'#dc2626',fontSize:13,marginBottom:8}}>⚠ {err}</div>}
+   {err&&<div style={{color:'#dc2626',fontSize:13,marginBottom:8}}>&#9888; {err}</div>}
    <div style={{display:'flex',gap:8}}>
     <button type="submit" className="p">Save</button>
     {onCancel&&<button type="button" onClick={onCancel} style={{padding:'8px 18px',borderRadius:6,border:'1px solid #d1d5db',background:'#fff',cursor:'pointer'}}>Cancel</button>}
