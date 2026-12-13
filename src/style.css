@@ -371,3 +371,127 @@ h3{font-size:15px;font-weight:600;margin:16px 0 10px;color:var(--text)}
 }
 
 
+
+/* ── Company Selection Screen ──────────────────────────────── */
+.co-select-wrap{
+  min-height:100vh;
+  background:linear-gradient(145deg,#292477 0%,#3930a5 45%,#5146d8 100%);
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:40px 20px;
+}
+.co-select-header{text-align:center;margin-bottom:48px}
+.co-select-logo{
+  font-size:52px;margin-bottom:12px;
+  filter:drop-shadow(0 4px 16px rgba(0,0,0,.3));
+}
+.co-select-brand{
+  font-size:34px;font-weight:800;color:#fff;
+  letter-spacing:-.5px;margin-bottom:8px;
+}
+.co-select-sub{
+  font-size:15px;color:rgba(255,255,255,.7);
+  margin:0;padding:0;
+}
+.co-cards{
+  display:flex;gap:24px;flex-wrap:wrap;
+  justify-content:center;max-width:960px;width:100%;
+}
+.co-card{
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(220,217,255,.25);
+  border-radius:18px;padding:36px 28px;
+  width:280px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;
+  text-align:center;gap:12px;
+  transition:transform .2s,box-shadow .2s,background .2s;
+  backdrop-filter:blur(8px);
+}
+.co-card:hover{
+  transform:translateY(-6px);
+  background:rgba(255,255,255,.14);
+  box-shadow:0 12px 40px rgba(41,36,119,.5),0 0 0 1px rgba(220,217,255,.4);
+}
+.co-card-icon{font-size:40px;line-height:1}
+.co-card-name{
+  font-size:17px;font-weight:700;color:#fff;
+  line-height:1.3;
+}
+.co-card-desc{
+  font-size:13px;color:rgba(220,217,255,.8);
+  line-height:1.5;flex:1;
+}
+.co-card-btn{
+  margin-top:8px;
+  background:linear-gradient(135deg,#5146d8,#8178eb);
+  color:#fff;border:none;border-radius:10px;
+  padding:10px 24px;font-size:14px;font-weight:600;
+  cursor:pointer;width:100%;
+  transition:opacity .15s,box-shadow .15s;
+  box-shadow:0 4px 14px rgba(81,70,216,.4);
+}
+.co-card-btn:hover{opacity:.9;box-shadow:0 6px 20px rgba(81,70,216,.55)}
+
+/* ── Company badge on login page ───────────────────────────── */
+.login-company-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:linear-gradient(135deg,#ede9fe,#dcd9ff);
+  color:#3930a5;border-radius:20px;
+  padding:6px 16px;font-size:13px;font-weight:600;
+  margin-bottom:20px;border:1px solid #c4b5fd;
+}
+
+/* ── Back button on login page ─────────────────────────────── */
+.login-back-btn{
+  display:block;width:100%;margin-top:20px;
+  background:none;border:1.5px solid #e2e6f0;
+  color:#64748b;border-radius:10px;
+  padding:10px;font-size:13px;font-weight:500;
+  cursor:pointer;text-align:center;
+  transition:border-color .15s,color .15s;
+}
+.login-back-btn:hover{border-color:#4f46e5;color:#4f46e5}
+
+/* ── CompanyLogin form container overrides ─────────────────── */
+.co-login-form-side{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  background:#fff;padding:40px 24px;
+}
+.co-login-inner{
+  width:100%;max-width:520px;box-sizing:border-box;
+}
+.co-login-inner form{
+  display:flex;flex-direction:column;flex-wrap:nowrap;
+  gap:16px;background:transparent;border:none;
+  box-shadow:none;padding:0;margin:0;
+  align-items:stretch;
+}
+.co-login-inner input{
+  display:block;width:100%;min-width:unset;
+  height:50px;padding:0 16px;
+  font-size:14px;border:1.5px solid #e2e6f0;
+  border-radius:10px;background:#fafbfc;
+  outline:none;box-sizing:border-box;margin:0;
+}
+.co-login-inner input[type=password]{
+  padding:0 44px 0 16px;
+}
+.co-login-inner button[type=submit]{
+  display:block;width:100%;height:52px;
+  box-sizing:border-box;margin:0;
+}
+.co-login-inner .co-login-back{
+  display:block;width:100%;height:52px;
+  box-sizing:border-box;margin-top:16px;
+}
+@media(max-width:768px){
+  .co-login-form-side{padding:24px 16px;background:#f0f2f8}
+  .co-login-inner{max-width:100%}
+}
+
+/* ── Mobile: company cards stack ───────────────────────────── */
+@media(max-width:768px){
+  .co-cards{flex-direction:column;align-items:center}
+  .co-card{width:100%;max-width:340px}
+  .co-select-brand{font-size:26px}
+  .co-select-header{margin-bottom:32px}
+}

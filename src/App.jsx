@@ -5,6 +5,8 @@ import {api,inr,today,useLoad,Form,Table} from './ui.jsx';
 import {Charts,Vouchers,Admin,Reports,Items,printInvoice,SalesEntry,GenerateSalesInvoice,ListSalesInvoices} from './extra.jsx';
 import {ReimbursementBill} from './reimbursement.jsx';
 import {GstReceived,GstPayable,TdsCollection,TdsDeduction,CompanyTaxConfig} from './tax.jsx';
+import LandingPage from './LandingPage.jsx';
+import CompanyLoginScreen from './CompanyLogin.jsx';
 
 const COMPANIES=['Blue Cross Laboratories Pvt Ltd','MAY Logistics','MY Pharma','Yashika Associates','Zenex Animal Health India Pvt Ltd','Zydus Healthcare Limited','Zydus Lifesciences Limited'];
 
@@ -31,98 +33,156 @@ function CompanyExpenses({value,onChange}){
 
 const rm=(path,R)=>async()=>{if(!confirm('Delete?'))return;try{await api(path,'DELETE');R()}catch(e){alert(e.message)}};
 
-function Login({done}){
-  const[v,setV]=useState({email:'',password:''}),[err,setErr]=useState(''),[loading,setLoading]=useState(false);
-  const submit=async e=>{
-    e.preventDefault();setErr('');setLoading(true);
-    try{const d=await api('/login','POST',v);localStorage.token=d.token;localStorage.user=JSON.stringify(d.user);done();}
-    catch(e){setErr(e.message||'Invalid credentials');}
-    finally{setLoading(false);}
-  };
+const CO_LIST=[
+  {slug:'pampa',name:'Pampa Logistics & Services',desc:'Logistics & Supply Chain Management',icon:'🚛',email:'admin@demo.com'},
+  {slug:'may',name:'MAY Logistics',desc:'Freight & Distribution Services',icon:'📦',email:'mayadmin@demo.com'},
+  {slug:'mypharma',name:'MY Pharma',desc:'Pharmaceutical Distribution & Sales',icon:'💊',email:'pharmaadmin@demo.com'},
+];
+const KPI_META=[
+  {key:'totalSales',   label:'Total Sales',       icon:'🧾', color:'#4f46e5', bg:'#ede9fe'},
+  {key:'totalPurchases',label:'Total Purchases',  icon:'🛒', color:'#0891b2', bg:'#e0f2fe'},
+  {key:'receivables',  label:'Receivables',        icon:'📥', color:'#16a34a', bg:'#dcfce7'},
+  {key:'payables',     label:'Payables',           icon:'📤', color:'#d97706', bg:'#fef3c7'},
+  {key:'bank',         label:'Bank Balance',       icon:'🏦', color:'#7c3aed', bg:'#f3e8ff'},
+  {key:'cash',         label:'Cash Balance',       icon:'💵', color:'#0f766e', bg:'#ccfbf1'},
+  {key:'income',       label:'Income',             icon:'📈', color:'#15803d', bg:'#f0fdf4'},
+  {key:'expenses',     label:'Expenses',           icon:'💸', color:'#b91c1c', bg:'#fef2f2'},
+  {key:'netProfit',    label:'Net Profit',         icon:'💰', color:'#1d4ed8', bg:'#dbeafe'},
+];
+
+function KpiCard({label,value,icon,color,bg}){
   return(
-    <div className="login-wrap">
-      <div className="login-panel">
-        <div className="login-brand">
-          <div className="login-brand-icon">📒</div>
-          <div className="login-brand-name">AccountPro</div>
-          <p className="login-brand-tagline">Complete financial management for modern businesses</p>
-          <ul className="login-features">
-            <li>✓  Double-entry accounting engine</li>
-            <li>✓  GST-ready invoicing &amp; purchases</li>
-            <li>✓  Real-time P&amp;L and balance sheet</li>
-            <li>✓  Bank reconciliation &amp; cash flow</li>
-          </ul>
-        </div>
-        <div className="login-form-side">
-          <div className="login-box">
-            <div className="login-logo-sm">📒</div>
-            <h2>Welcome back</h2>
-            <p className="login-sub">Sign in to your accounting dashboard</p>
-            {err&&<div className="login-err">⚠️ {err}</div>}
-            <form onSubmit={submit}>
-              <div className="login-field">
-                <label>Email address</label>
-                <input type="email" placeholder="you@company.com" value={v.email} required
-                  onChange={e=>setV({...v,email:e.target.value})}/>
-              </div>
-              <div className="login-field">
-                <label>Password</label>
-                <input type="password" placeholder="Enter your password" value={v.password} required
-                  onChange={e=>setV({...v,password:e.target.value})}/>
-              </div>
-              <button className="p" disabled={loading}>{loading?'Signing in…':'Sign in'}</button>
-            </form>
-            <div className="login-hint">🔑 admin@demo.com &nbsp;/&nbsp; admin123</div>
-          </div>
-        </div>
+    <div style={{background:'#fff',borderRadius:12,padding:'18px 20px',boxShadow:'0 1px 4px rgba(0,0,0,.06)',border:'1px solid #e2e6f0',display:'flex',alignItems:'center',gap:14}}>
+      <div style={{width:46,height:46,borderRadius:12,background:bg,display:'flex',alignItems:'center',justifyContent:'center',fontSize:22,flexShrink:0}}>{icon}</div>
+      <div style={{minWidth:0}}>
+        <div style={{fontSize:11,color:'#64748b',fontWeight:600,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{label}</div>
+        <div style={{fontSize:18,fontWeight:700,color,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{typeof value==='number'?inr(value):value}</div>
       </div>
     </div>
   );
 }
 
-function StatCard({label,value,warn}){
+function AlertBadge({label,value,icon}){
+  const warn=value>0;
   return(
-    <div className={`card${warn?' warn':''}`}>
-      <div className="card-label">{label}</div>
-      <b>{typeof value==='number'?inr(value):value}</b>
+    <div style={{background:warn?'#fff7ed':'#f8fafc',border:`1px solid ${warn?'#fed7aa':'#e2e6f0'}`,borderRadius:12,padding:'14px 18px',display:'flex',alignItems:'center',gap:12}}>
+      <div style={{fontSize:24}}>{icon}</div>
+      <div>
+        <div style={{fontSize:22,fontWeight:700,color:warn?'#c2410c':'#374151'}}>{value}</div>
+        <div style={{fontSize:11,color:warn?'#9a3412':'#64748b',fontWeight:600,textTransform:'uppercase',letterSpacing:.4}}>{label}</div>
+      </div>
     </div>
   );
 }
+
+const QUICK_ACTIONS=[
+  {label:'New Sale',     icon:'🧾', path:'/sales'},
+  {label:'New Purchase', icon:'🛒', path:'/purchase'},
+  {label:'Add Expense',  icon:'💸', path:'/expenses'},
+  {label:'Bank / Cash',  icon:'🏦', path:'/bank-cash'},
+  {label:'Reports',      icon:'📈', path:'/reports'},
+  {label:'Masters',      icon:'🗂️', path:'/masters'},
+];
 
 function Dashboard(){
   const[d,setD]=useState(null),[err,setErr]=useState('');
+  const navigate=useNavigate();
+  const user=JSON.parse(localStorage.user||'{}');
+  const now=new Date();
+  const h=now.getHours();
+  const greeting=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
   useEffect(()=>{api('/dashboard').then(setD).catch(e=>setErr(e.message))},[]);
   if(err)return <p className="err">Dashboard error: {err}</p>;
-  if(!d)return <p>Loading…</p>;
-  const mm=Array.from({length:12},(_,i)=>({m:i+1,Sales:0,Purchases:0}));
+  if(!d)return(
+    <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:200,gap:12,color:'#64748b'}}>
+      <span style={{fontSize:24,animation:'spin 1s linear infinite',display:'inline-block'}}>⏳</span> Loading dashboard…
+    </div>
+  );
+  const mm=Array.from({length:12},(_,i)=>({m:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][i],Sales:0,Purchases:0}));
   d.monthly?.forEach(x=>{if(x._id.g==='sales')mm[x._id.m-1].Sales=x.v;if(x._id.g==='purchase')mm[x._id.m-1].Purchases=-x.v});
   const al=d.alerts||{};
+  const totalAlerts=(al.overdueCustomers??0)+(al.dueSoon??0)+(al.pendingSuppliers??0);
   return(
-    <>
-      <div className="cards">
-        <StatCard label="Total Sales" value={d.totalSales}/>
-        <StatCard label="Total Purchases" value={d.totalPurchases}/>
-        <StatCard label="Receivables" value={d.receivables}/>
-        <StatCard label="Payables" value={d.payables}/>
-        <StatCard label="Bank Balance" value={d.bank}/>
-        <StatCard label="Cash Balance" value={d.cash}/>
+    <div style={{maxWidth:1400}}>
+      {/* ── Welcome banner ── */}
+      <div style={{background:'linear-gradient(135deg,#1e1b4b 0%,#4f46e5 100%)',borderRadius:16,padding:'24px 28px',marginBottom:24,display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12}}>
+        <div>
+          <div style={{color:'rgba(255,255,255,.7)',fontSize:13,marginBottom:4}}>{now.toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</div>
+          <div style={{color:'#fff',fontSize:22,fontWeight:700}}>{greeting}, {user.name||user.email||'User'} 👋</div>
+          <div style={{color:'rgba(255,255,255,.65)',fontSize:13,marginTop:4}}>{user.companyName||'AccountPro'} &nbsp;·&nbsp; {user.role||'staff'}</div>
+        </div>
+        {totalAlerts>0&&(
+          <div style={{background:'rgba(255,255,255,.12)',border:'1px solid rgba(255,255,255,.2)',borderRadius:12,padding:'12px 20px',display:'flex',alignItems:'center',gap:10}}>
+            <span style={{fontSize:22}}>⚠️</span>
+            <div>
+              <div style={{color:'#fde68a',fontWeight:700,fontSize:16}}>{totalAlerts} Alert{totalAlerts>1?'s':''}</div>
+              <div style={{color:'rgba(255,255,255,.7)',fontSize:12}}>Require your attention</div>
+            </div>
+          </div>
+        )}
       </div>
-      <div className="cards">
-        <StatCard label="Income" value={d.income}/>
-        <StatCard label="Expenses & Purchases" value={d.expenses}/>
-        <StatCard label="Net Profit" value={d.netProfit}/>
-        <StatCard label="Overdue customer payments" value={al.overdueCustomers??0} warn/>
-        <StatCard label="Payments due soon" value={al.dueSoon??0} warn/>
-        <StatCard label="Pending supplier payments" value={al.pendingSuppliers??0} warn/>
+
+      {/* ── KPI cards ── */}
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:14,marginBottom:20}}>
+        {KPI_META.map(m=><KpiCard key={m.key} label={m.label} value={d[m.key]??0} icon={m.icon} color={m.color} bg={m.bg}/>)}
       </div>
-      <div className="card" style={{height:300,marginBottom:14}}>
-        <div className="card-label">Monthly Sales vs Purchases</div>
+
+      {/* ── Alerts + Quick Actions ── */}
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginBottom:20}}>
+        <div style={{background:'#fff',borderRadius:12,padding:'18px 20px',border:'1px solid #e2e6f0',boxShadow:'0 1px 4px rgba(0,0,0,.06)'}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#64748b',textTransform:'uppercase',letterSpacing:.5,marginBottom:14}}>🔔 Alerts</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10}}>
+            <AlertBadge label="Overdue" icon="🔴" value={al.overdueCustomers??0}/>
+            <AlertBadge label="Due Soon" icon="🟡" value={al.dueSoon??0}/>
+            <AlertBadge label="Pending Suppliers" icon="🟠" value={al.pendingSuppliers??0}/>
+          </div>
+        </div>
+        <div style={{background:'#fff',borderRadius:12,padding:'18px 20px',border:'1px solid #e2e6f0',boxShadow:'0 1px 4px rgba(0,0,0,.06)'}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#64748b',textTransform:'uppercase',letterSpacing:.5,marginBottom:14}}>⚡ Quick Actions</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8}}>
+            {QUICK_ACTIONS.map(a=>(
+              <button key={a.path} onClick={()=>navigate(a.path)}
+                style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,padding:'12px 8px',borderRadius:10,border:'1px solid #e2e6f0',background:'#f8fafc',cursor:'pointer',fontSize:12,fontWeight:600,color:'#374151',transition:'all .15s'}}
+                onMouseEnter={e=>{e.currentTarget.style.background='#ede9fe';e.currentTarget.style.borderColor='#4f46e5';e.currentTarget.style.color='#4f46e5';}}
+                onMouseLeave={e=>{e.currentTarget.style.background='#f8fafc';e.currentTarget.style.borderColor='#e2e6f0';e.currentTarget.style.color='#374151';}}>
+                <span style={{fontSize:20}}>{a.icon}</span>{a.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Monthly chart ── */}
+      <div style={{background:'#fff',borderRadius:12,padding:'20px 22px',border:'1px solid #e2e6f0',boxShadow:'0 1px 4px rgba(0,0,0,.06)',marginBottom:20}}>
+        <div style={{fontSize:13,fontWeight:700,color:'#1e293b',marginBottom:16}}>📊 Monthly Sales vs Purchases</div>
         <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={mm}><XAxis dataKey="m"/><YAxis/><Tooltip/><Legend/><Bar dataKey="Sales" fill="#4f46e5"/><Bar dataKey="Purchases" fill="#f97316"/></BarChart>
+          <BarChart data={mm} margin={{top:4,right:16,left:0,bottom:0}}>
+            <XAxis dataKey="m" tick={{fontSize:12}}/>
+            <YAxis tick={{fontSize:11}} tickFormatter={v=>v>=1e5?`${(v/1e5).toFixed(0)}L`:v>=1e3?`${(v/1e3).toFixed(0)}K`:v}/>
+            <Tooltip formatter={v=>inr(v)}/>
+            <Legend/>
+            <Bar dataKey="Sales" fill="#4f46e5" radius={[4,4,0,0]}/>
+            <Bar dataKey="Purchases" fill="#f97316" radius={[4,4,0,0]}/>
+          </BarChart>
         </ResponsiveContainer>
       </div>
+
+      {/* ── Profit summary strip ── */}
+      <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:14,marginBottom:20}}>
+        {[{label:'Gross Revenue',value:(d.totalSales??0),icon:'📦',color:'#4f46e5'},{label:'Total Outflow',value:(d.totalPurchases??0)+(d.expenses??0),icon:'📉',color:'#dc2626'},{label:'Net Profit',value:d.netProfit??0,icon:'🏆',color:d.netProfit>=0?'#16a34a':'#dc2626'}].map(s=>(
+          <div key={s.label} style={{background:'#fff',borderRadius:12,padding:'18px 22px',border:'1px solid #e2e6f0',boxShadow:'0 1px 4px rgba(0,0,0,.06)',display:'flex',alignItems:'center',gap:14}}>
+            <span style={{fontSize:28}}>{s.icon}</span>
+            <div>
+              <div style={{fontSize:11,color:'#64748b',fontWeight:600,textTransform:'uppercase',letterSpacing:.5}}>{s.label}</div>
+              <div style={{fontSize:20,fontWeight:800,color:s.color,marginTop:2}}>{inr(s.value)}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Extra charts ── */}
       <Charts/>
-    </>
+    </div>
   );
 }
 
@@ -906,7 +966,11 @@ function TaxGroup({open,setOpen,closeSidebar}){
 export default function App(){
   const[ok,setOk]=useState(!!localStorage.token),[sideOpen,setSideOpen]=useState(false),[taxOpen,setTaxOpen]=useState(false);
   const navigate=useNavigate();
-  if(!ok)return <Login done={()=>{setOk(true);navigate('/dashboard')}}/>;
+  const[selCo,setSelCo]=useState(null);
+  if(!ok){
+    if(!selCo)return <LandingPage onSelect={setSelCo}/>;
+    return <CompanyLoginScreen company={selCo} onBack={()=>setSelCo(null)} done={()=>{setOk(true);setSelCo(null);navigate('/dashboard')}}/>;
+  }
   const user=JSON.parse(localStorage.user||'{}');
   const allRoutes=ROUTES.filter(r=>!r.adminOnly||user.role==='admin');
   const initials=(user.name||user.email||'U').slice(0,2).toUpperCase();
@@ -915,7 +979,7 @@ export default function App(){
     <div className="app-shell">
       <div className={`sidebar-overlay${sideOpen?' open':''}`} onClick={closeSide}/>
       <aside className={`sidebar${sideOpen?' open':''}`}>
-        <div className="sidebar-logo"><span>📒</span>Accounting</div>
+        <div className="sidebar-logo"><span>📒</span>{user.companyName||'Accounting'}</div>
         <nav className="sidebar-nav">
           {allRoutes.slice(0,6).map(({k,icon,path})=>(
             <NavLink key={k} to={path} className={({isActive})=>isActive?'on':''} onClick={closeSide}>
@@ -939,6 +1003,7 @@ export default function App(){
             <button className="ham-btn" onClick={()=>setSideOpen(o=>!o)}>☰</button>
           </div>
           <div className="topbar-user">
+            <span style={{fontSize:12,color:'#6b7280',marginRight:4}}>{user.companyName||'Pampa Logistics & Services'}</span>
             <span>{user.name||user.email}</span>
             <div className="avatar">{initials}</div>
           </div>
