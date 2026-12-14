@@ -203,14 +203,10 @@ function RTable({rows,cols,totals}){
  </div>;
 }
 
-const DUMMY_CUST_BAL=[{name:'Acme Corp',code:'C001',openingBalance:0,totalSales:45000,totalReceipts:45000,outstanding:0,type:'—',closingBalance:0},{name:'Beta Ltd',code:'C002',openingBalance:10000,totalSales:72000,totalReceipts:46000,outstanding:36000,type:'Dr',closingBalance:36000},{name:'Gamma Inc',code:'C003',openingBalance:0,totalSales:38500,totalReceipts:0,outstanding:38500,type:'Dr',closingBalance:38500},{name:'Delta Co',code:'C004',openingBalance:5000,totalSales:91000,totalReceipts:96000,outstanding:0,type:'—',closingBalance:0}];
-const DUMMY_VEND_BAL=[{name:'Supplier A',code:'V001',openingBalance:0,totalPurchases:55000,totalPayments:55000,outstanding:0,type:'—',closingBalance:0},{name:'Supplier B',code:'V002',openingBalance:5000,totalPurchases:43000,totalPayments:25000,outstanding:23000,type:'Cr',closingBalance:23000},{name:'Supplier C',code:'V003',openingBalance:0,totalPurchases:67000,totalPayments:0,outstanding:67000,type:'Cr',closingBalance:67000}];
-const DUMMY_STOCK_BAL=[{code:'ITM001',name:'Paracetamol 500mg',category:'Medicine',unit:'Box',openingStock:100,stockIn:500,stockOut:420,available:180,purchaseRate:120,stockValue:21600},{code:'ITM002',name:'Amoxicillin 250mg',category:'Antibiotic',unit:'Strip',openingStock:200,stockIn:800,stockOut:650,available:350,purchaseRate:85,stockValue:29750},{code:'ITM003',name:'Vitamin C 1000mg',category:'Supplement',unit:'Bottle',openingStock:50,stockIn:300,stockOut:280,available:70,purchaseRate:220,stockValue:15400}];
-
 function CustomerBalance({from,to}){
- const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState(DUMMY_CUST_BAL),[loading,setLoading]=useState(false);
+ const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
  const parties=useLoad('/parties?type=customer');
- const load=()=>{setLoading(true);api(`/reports/customer-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d?.length?d:DUMMY_CUST_BAL);setLoading(false);}).catch(()=>{setRows(DUMMY_CUST_BAL);setLoading(false);});};
+ const load=()=>{setLoading(true);api(`/reports/customer-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d||[]);setLoading(false);}).catch(()=>{setRows([]);setLoading(false);});};
  useEffect(()=>{load();},[from,to,party]);
  const filtered=rows.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
  const cols=[['name','Customer Name'],['code','Code'],['openingBalance','Opening Bal'],['totalSales','Total Sales'],['totalReceipts','Total Receipts'],['outstanding','Outstanding'],['type','Dr/Cr'],['closingBalance','Closing Bal']];
@@ -245,9 +241,9 @@ function CustomerLedger({from,to}){
 }
 
 function VendorBalance({from,to}){
- const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState(DUMMY_VEND_BAL),[loading,setLoading]=useState(false);
+ const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
  const parties=useLoad('/parties?type=supplier');
- const load=()=>{setLoading(true);api(`/reports/vendor-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d?.length?d:DUMMY_VEND_BAL);setLoading(false);}).catch(()=>{setRows(DUMMY_VEND_BAL);setLoading(false);});};
+ const load=()=>{setLoading(true);api(`/reports/vendor-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d||[]);setLoading(false);}).catch(()=>{setRows([]);setLoading(false);});};
  useEffect(()=>{load();},[from,to,party]);
  const filtered=rows.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
  const cols=[['name','Vendor Name'],['code','Code'],['openingBalance','Opening Bal'],['totalPurchases','Total Purchases'],['totalPayments','Total Payments'],['outstanding','Outstanding'],['type','Cr/Dr'],['closingBalance','Closing Bal']];
@@ -282,9 +278,9 @@ function VendorLedger({from,to}){
 }
 
 function StockBalance({from,to}){
- const[item,setItem]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState(DUMMY_STOCK_BAL),[loading,setLoading]=useState(false);
+ const[item,setItem]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
  const items=useLoad('/items');
- const load=()=>{setLoading(true);api(`/reports/stock-balance?item=${item}&from=${from}&to=${to}`).then(d=>{setRows(d?.length?d:DUMMY_STOCK_BAL);setLoading(false);}).catch(()=>{setRows(DUMMY_STOCK_BAL);setLoading(false);});};
+ const load=()=>{setLoading(true);api(`/reports/stock-balance?item=${item}&from=${from}&to=${to}`).then(d=>{setRows(d||[]);setLoading(false);}).catch(()=>{setRows([]);setLoading(false);});};
  useEffect(()=>{load();},[item,from,to]);
  const filtered=rows.filter(r=>!search||(r.name||'').toLowerCase().includes(search.toLowerCase()));
  const cols=[['code','Item Code'],['name','Item Name'],['category','Category'],['unit','Unit'],['openingStock','Opening Stock'],['stockIn','Stock In'],['stockOut','Stock Out'],['available','Available'],['purchaseRate','Purchase Rate'],['stockValue','Stock Value']];
@@ -318,29 +314,16 @@ function StockLedger({from,to}){
  </>;
 }
 
-const DUMMY={
- trial:{rows:[{account:'Sales Account',debit:0,credit:850000},{account:'Purchase Account',debit:620000,credit:0},{account:'Salary Account',debit:120000,credit:0},{account:'Rent Account',debit:60000,credit:0},{account:'Bank Account',debit:850000,credit:620000},{account:'Cash Account',debit:50000,credit:30000}],totalDebit:1700000,totalCredit:1700000},
- pl:{income:[{account:'Sales',amount:850000},{account:'Other Income',amount:25000}],expenses:[{account:'Purchases',amount:620000},{account:'Salary',amount:120000},{account:'Rent',amount:60000},{account:'Electricity',amount:8000},{account:'Telephone',amount:3500}],netProfit:63500},
- bs:{assets:[{account:'Bank Account',amount:230000},{account:'Cash',amount:20000},{account:'Receivables',amount:180000},{account:'Stock',amount:95000}],liabilities:[{account:'Payables',amount:140000},{account:'Loans',amount:200000}],equity:[{account:'Capital',amount:150000},{account:'Retained Earnings',amount:35000}],totalAssets:525000,totalLiabilitiesEquity:525000},
- cashflow:{rows:[{particular:'Opening Balance',amount:50000},{particular:'Cash from Operations',amount:230000},{particular:'Cash from Sales',amount:850000},{particular:'Cash paid for Purchases',amount:-620000},{particular:'Salary Paid',amount:-120000},{particular:'Rent Paid',amount:-60000},{particular:'Closing Balance',amount:330000}],netCashFlow:280000},
- sales:[{number:'INV-001',party:'Acme Corp',date:'2026-01-15',total:45000,paid:45000,balance:0,status:'paid'},{number:'INV-002',party:'Beta Ltd',date:'2026-02-10',total:72000,paid:36000,balance:36000,status:'partial'},{number:'INV-003',party:'Gamma Inc',date:'2026-03-05',total:38500,paid:0,balance:38500,status:'unpaid'},{number:'INV-004',party:'Delta Co',date:'2026-03-20',total:91000,paid:91000,balance:0,status:'paid'}],
- purchase:[{number:'PUR-001',party:'Supplier A',date:'2026-01-10',total:55000,paid:55000,balance:0,status:'paid'},{number:'PUR-002',party:'Supplier B',date:'2026-02-18',total:43000,paid:20000,balance:23000,status:'partial'},{number:'PUR-003',party:'Supplier C',date:'2026-03-12',total:67000,paid:0,balance:67000,status:'unpaid'}],
- cust:[{name:'Acme Corp',balance:36000,type:'Dr'},{name:'Beta Ltd',balance:72000,type:'Dr'},{name:'Gamma Inc',balance:38500,type:'Dr'},{name:'Delta Co',balance:0,type:'—'}],
- supp:[{name:'Supplier A',balance:0,type:'—'},{name:'Supplier B',balance:23000,type:'Cr'},{name:'Supplier C',balance:67000,type:'Cr'}],
- ledger:[{date:'2026-01-15',voucher:'REC-001',ref:'INV-001',debit:45000,credit:0,balance:45000},{date:'2026-02-10',voucher:'REC-002',ref:'INV-002',debit:36000,credit:0,balance:81000},{date:'2026-02-28',voucher:'PAY-001',ref:'EXP-001',debit:0,credit:12000,balance:69000},{date:'2026-03-05',voucher:'REC-003',ref:'INV-003',debit:38500,credit:0,balance:107500}],
- reminders:[{_id:'r1',number:'INV-002',party:{name:'Beta Ltd',mobile:'9876543210'},dueDate:'2026-03-01',total:72000,paid:36000},{_id:'r2',number:'INV-003',party:{name:'Gamma Inc',mobile:'9123456780'},dueDate:'2026-02-28',total:38500,paid:0}],
-};
-
 export function Reports(){
  const[t,setT]=useState('trial'),[acc,setAcc]=useState(''),[party,setParty]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[d,setD]=useState(null),accs=useLoad('/accounts'),parties=useLoad('/parties');
  const qs=`from=${from}&to=${to}&account=${acc}&party=${party}`;
  useEffect(()=>{
   const u={trial:'/reports/trial?',pl:'/reports/pl?',bs:'/reports/balance-sheet?',cashflow:'/reports/cashflow?',sales:'/reports/outstanding?kind=sales&',purchase:'/reports/outstanding?kind=purchase&',
    cust:'/reports/party-balances?type=customer&',supp:'/reports/party-balances?type=supplier&',ledger:'/reports/ledger?',reminders:'/reminders?'}[t];
-  if(u)api(u+qs).then(r=>setD(r)).catch(()=>setD(DUMMY[t]||null));else setD(null);
+  if(u)api(u+qs).then(r=>setD(r)).catch(()=>setD(null));else setD(null);
  },[t,qs]);
  const arr=x=>x||[],lbl=a=>a.map?.(x=><option key={x._id} value={x._id}>{x.name}</option>);let b=null;
- const data=d||(DUMMY[t]??null);
+ const data=d??null;
  if(t==='recon')b=<Reconcile account={acc}/>;
  else if(['cust-bal','cust-led','vend-bal','vend-led','stock-bal','stock-led'].includes(t))b=null;
  else if(data){
@@ -469,7 +452,7 @@ function PlacementPicker({pl,onChange}){
 
 const STATES_LIST=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
 
-const EMPTY_ITEM_ROW=()=>({item:'',gstPct:'',qty:'',rate:'',amt:'',ti:'',bRate:'',sgst:'',cgst:'',poNumber:'',dcNumber:'',tGst:'',sTot:''});
+const EMPTY_ITEM_ROW=()=>({item:'',itemId:'',gstPct:'',qty:'',rate:'',amt:'',ti:'',bRate:'',sgst:'',cgst:'',poNumber:'',dcNumber:'',tGst:'',sTot:''});
 
 function calcRow(r){
  const qty=parseFloat(r.qty)||0,rate=parseFloat(r.rate)||0,gst=parseFloat(r.gstPct)||0;
@@ -615,8 +598,10 @@ return <ListSalesInvoicesInner contacts={contacts}/>;}
 export function GenerateSalesInvoice(){
  const[mainTab,setMainTab]=useState('invoice');
  const[contacts,setContacts]=useState([]);
+ const[masterItems,setMasterItems]=useState([]);
  const[n,setN]=useState(0);
  useEffect(()=>{api('/contacts').then(setContacts).catch(()=>{})},[n]);
+ useEffect(()=>{api('/items?isActive=true').then(setMasterItems).catch(()=>{})},[]);
 
  const today=new Date();
  const fmt=d=>`${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
@@ -696,7 +681,7 @@ export function GenerateSalesInvoice(){
 
  // column metadata: [header, dataKey, editable, inputType]
  const COLS=[
-  ['Item',        'item',     true,  'text'],
+  ['Item',        'item',     true,  'select'],
   ['GST %',       'gstPct',   true,  'number'],
   ['Qty',         'qty',      true,  'number'],
   ['Rate',        'rate',     true,  'number'],
@@ -833,13 +818,26 @@ export function GenerateSalesInvoice(){
         {COLS.map(([,key,editable,type])=>(
          <div key={key} style={{minWidth:0}}>
           {editable
-           ? <input
-               style={edInp}
-               type={type||'text'}
-               value={r[key]}
-               min={type==='number'?0:undefined}
-               onChange={e=>setRow(i,key,e.target.value)}
-             />
+           ? (key==='item'
+             ? <select style={{...edInp,paddingRight:4}} value={r.itemId||''} onChange={e=>{
+                 const it=masterItems.find(x=>x._id===e.target.value);
+                 if(it){
+                   const next={...r,itemId:it._id,item:it.name,gstPct:it.gstRate||'',rate:it.rate||''};
+                   setRows(prev=>{const a=[...prev];a[i]=calcRow(next);return a;});
+                 }else{
+                   setRows(prev=>{const a=[...prev];a[i]={...a[i],itemId:'',item:''};return a;});
+                 }
+               }}>
+                <option value="">— select or type —</option>
+                {masterItems.map(it=><option key={it._id} value={it._id}>{it.name}{it.hsnSac?` (${it.hsnSac})`:''}</option>)}
+               </select>
+             : <input
+                 style={edInp}
+                 type={type||'text'}
+                 value={r[key]}
+                 min={type==='number'?0:undefined}
+                 onChange={e=>setRow(i,key,e.target.value)}
+               />)
            : <div style={key==='sTot'?totCell:calcCell}>{r[key]||''}</div>
           }
          </div>
@@ -890,6 +888,8 @@ export function GenerateSalesInvoice(){
 export function SalesPO(){
  const[tab,setTab]=useState('create');
  const[contacts,setContacts]=useState([]),[all,setAll]=useState([]),[n,setN]=useState(0),R=()=>setN(c=>c+1);
+ const[masterItems,setMasterItems]=useState([]);
+ useEffect(()=>{api('/items').then(setMasterItems).catch(()=>{})},[]);
  const today2=new Date();
  const fmt=d=>`${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
  const[prefix,setPrefix]=useState('PO');
@@ -994,7 +994,15 @@ export function SalesPO(){
        </tr></thead>
        <tbody>{rows.map((r,i)=>(
         <tr key={i} style={{background:i%2===0?'#fff':'#fafbff',borderBottom:'1px solid #f1f5f9'}}>
-         <td style={{padding:'6px 8px'}}><input style={edInp} value={r.item} onChange={e=>setRow(i,'item',e.target.value)}/></td>
+         <td style={{padding:'6px 8px'}}>
+          <select style={edInp} value={r.itemId||''} onChange={e=>{
+           const it=masterItems.find(x=>x._id===e.target.value);
+           setRows(prev=>{const next=[...prev];next[i]={...next[i],itemId:it?._id||'',item:it?.name||e.target.value,gstPct:it?.gstRate||next[i].gstPct,rate:it?.rate||next[i].rate};if(it)next[i]=calcRow(next[i]);return next;});
+          }}>
+           <option value="">— select item —</option>
+           {masterItems.map(it=><option key={it._id} value={it._id}>{it.name}</option>)}
+          </select>
+         </td>
          <td style={{padding:'6px 8px'}}><input style={edInp} type="number" min={0} value={r.qty} onChange={e=>setRow(i,'qty',e.target.value)}/></td>
          <td style={{padding:'6px 8px'}}><input style={edInp} type="number" min={0} value={r.rate} onChange={e=>setRow(i,'rate',e.target.value)}/></td>
          <td style={{padding:'6px 8px'}}><input style={edInp} type="number" min={0} value={r.gstPct} onChange={e=>setRow(i,'gstPct',e.target.value)}/></td>
