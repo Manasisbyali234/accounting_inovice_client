@@ -20,9 +20,23 @@ const CO_CONFIGS=[
   },
   {
     slug:'mypharma',
-    name:'MY Pharma',
+    name:'MY Pharma – Main (Super Admin)',
     title:'MY Pharma',
     hint:'pharmaadmin@demo.com  /  Pharma@123',
+    isSuperAdmin:true,
+  },
+  {
+    slug:'fdc',
+    name:'FDC Limited',
+    title:'FDC Limited',
+    hint:'fdc@demo.com  /  Fdc@123',
+    isSuperAdmin:false,
+  },
+  {
+    slug:'mankind',
+    name:'Mankind Pharma Ltd',
+    title:'Mankind Pharma Ltd',
+    hint:'mankind@demo.com  /  Mankind@123',
     isSuperAdmin:false,
   },
   {
@@ -125,7 +139,7 @@ export default function CompanyLogin({done}){
 
             <form onSubmit={submit}>
               {/* Company dropdown — only show when multiple companies available */}
-              {CO_CONFIGS.length>1&&selectedCo?.slug==='pampa'&&(
+              {CO_CONFIGS.length>1&&(selectedCo?.slug==='pampa'||selectedCo?.slug==='mypharma')&&(
               <div className="login-field">
                 <label>Select Company / Login Type</label>
                 <div style={{position:'relative'}}>
@@ -134,11 +148,11 @@ export default function CompanyLogin({done}){
                     onChange={handleCoChange}
                     className="co-dropdown"
                   >
-                    {CO_CONFIGS.map((c,i)=>(
-                      c.slug!=='may'&&c.slug!=='mypharma'
-                        ?<option key={c.slug} value={i}>{c.name}</option>
-                        :null
-                    ))}
+                    {CO_CONFIGS.map((c,i)=>{
+                      if(selectedCo?.slug==='pampa') return c.slug!=='may'&&c.slug!=='mypharma'&&c.slug!=='fdc'&&c.slug!=='mankind'?<option key={c.slug} value={i}>{c.name}</option>:null;
+                      if(selectedCo?.slug==='mypharma') return c.slug==='mypharma'||c.slug==='fdc'||c.slug==='mankind'?<option key={c.slug} value={i}>{c.name}</option>:null;
+                      return null;
+                    })}
                   </select>
                   <span className="co-dropdown-arrow">▼</span>
                 </div>

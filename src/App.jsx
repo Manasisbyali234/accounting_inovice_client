@@ -665,7 +665,8 @@ function ContactMaster({canAdd,canEdit}){
 }
 
 const RESTRICTED_COS=['zydus','zenex','bluecross'];
-function getPerms(u){const co=u.selectedCompany;const full=u.isSuperAdmin===true||co==='pampa'||co==='may'||co==='mypharma';return{canAdd:full||RESTRICTED_COS.includes(co),canEdit:full};}
+const NO_EDIT_COS=['fdc','mankind'];
+function getPerms(u){const co=u.selectedCompany;const full=u.isSuperAdmin===true||co==='pampa'||co==='may'||co==='mypharma';const canAdd=full||RESTRICTED_COS.includes(co)||NO_EDIT_COS.includes(co);return{canAdd,canEdit:full&&!NO_EDIT_COS.includes(co)};}
 
 function Masters(){
   const[sub,setSub]=useState('parties');
