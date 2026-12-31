@@ -5,7 +5,6 @@ import {api,inr,today,useLoad,Form,Table} from './ui.jsx';
 import {Charts,Vouchers,Admin,Reports,Items,printInvoice,SalesEntry,GenerateSalesInvoice,ListSalesInvoices} from './extra.jsx';
 import {ReimbursementBill} from './reimbursement.jsx';
 import {GstReceived,GstPayable,TdsCollection,TdsDeduction,CompanyTaxConfig} from './tax.jsx';
-import LandingPage from './LandingPage.jsx';
 import CompanyLoginScreen from './CompanyLogin.jsx';
 
 const COMPANIES=['Blue Cross Laboratories Pvt Ltd','MAY Logistics','MY Pharma','Yashika Associates','Zenex Animal Health India Pvt Ltd','Zydus Healthcare Limited','Zydus Lifesciences Limited'];
@@ -13,19 +12,33 @@ const COMPANIES=['Blue Cross Laboratories Pvt Ltd','MAY Logistics','MY Pharma','
 const EXPENSE_HEADS=['Advertisement Expenses','Association Fees','Bank Charges','Bonus Account','Commission','Computer Services Charges','Computer Stationery','Consultation Fees','Conveyance Expenses','Courier & Postage Charges','Depreciation','Diesel for Generator','Donation','Electricity Charges','ESIC Account','Freight Charges','General & Office Expenses','Generator Maintenance','Housekeeping Charges','Insurance','Interest Paid to Bank','Labour Charges/Fees','License & Renewal Fees','Man Power Supply By Contract','Office Expenses','Packing Boxes','Pest Control Charges','Printing & Stationery','Professional Tax','Remuneration to Partners','Rent Account','Repairs & Maintenance','Salary Account','Sales Promotion','Service Charges','Shortage of Goods','Staff Welfare Expenses','Sticker Gumming Charges','Telephone Charges','Travelling Expenses','Vehicle Maintainance','Watch and Ward','Other'];
 
 function CompanyExpenses({value,onChange}){
-  const[sel,setSel]=useState([]),[other,setOther]=useState('');
+  const[sel,setSel]=useState([]),[other,setOther]=useState(''),[open,setOpen]=useState(false),[q,setQ]=useState('');
   const toggle=h=>{const n=sel.includes(h)?sel.filter(x=>x!==h):[...sel,h];setSel(n);onChange(n.map(x=>x==='Other'&&other?other:x).filter(Boolean));};
+  const label=sel.length===0?'Select expenses…':`${sel.length} selected: ${sel.slice(0,2).join(', ')}${sel.length>2?'…':''}`;
+  const filtered=EXPENSE_HEADS.filter(h=>h.toLowerCase().includes(q.toLowerCase()));
   return(
-    <div style={{border:'1px solid #d1d5db',borderRadius:6,padding:'8px 10px',marginBottom:6}}>
-      <div style={{fontSize:12,color:'#6b7280',marginBottom:6}}>Company Expenses (select all that apply)</div>
-      <div style={{display:'flex',flexWrap:'wrap',gap:'4px 10px',maxHeight:160,overflowY:'auto'}}>
-        {EXPENSE_HEADS.map(h=>(
-          <label key={h} style={{display:'flex',alignItems:'center',gap:4,fontSize:13,cursor:'pointer',minWidth:200}}>
-            <input type="checkbox" checked={sel.includes(h)} onChange={()=>toggle(h)}/>{h}
-          </label>
-        ))}
+    <div style={{marginBottom:6}}>
+      <div style={{fontSize:12,color:'#6b7280',marginBottom:4}}>Company Expenses (select all that apply)</div>
+      <div onClick={()=>setOpen(o=>!o)} style={{border:'1px solid #d1d5db',borderRadius:open?'6px 6px 0 0':'6px',padding:'8px 10px',cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'center',background:'#fff',fontSize:13,color:sel.length?'#111827':'#9ca3af'}}>
+        <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{label}</span>
+        <span style={{fontSize:11,marginLeft:8,flexShrink:0}}>{open?'▲':'▼'}</span>
       </div>
-      {sel.includes('Other')&&<input style={{marginTop:6,width:'100%'}} placeholder="Describe other expense…" value={other}
+      {open&&(
+        <div style={{border:'1px solid #d1d5db',borderTop:'none',borderRadius:'0 0 6px 6px',background:'#fff'}}>
+          <div style={{padding:'6px 8px',borderBottom:'1px solid #e5e7eb'}}>
+            <input autoFocus value={q} onChange={e=>setQ(e.target.value)} onClick={e=>e.stopPropagation()} placeholder="Search expenses…" style={{width:'100%',padding:'6px 10px',border:'1px solid #d1d5db',borderRadius:5,fontSize:13,boxSizing:'border-box'}}/>
+          </div>
+          <div style={{maxHeight:200,overflowY:'auto'}}>
+            {filtered.length===0&&<div style={{padding:'10px 12px',fontSize:13,color:'#9ca3af'}}>No match</div>}
+            {filtered.map(h=>(
+              <label key={h} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 12px',cursor:'pointer',fontSize:13,background:sel.includes(h)?'#ede9fe':'transparent',borderBottom:'1px solid #f3f4f6'}}>
+                <input type="checkbox" checked={sel.includes(h)} onChange={()=>toggle(h)}/>{h}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {sel.includes('Other')&&<input style={{marginTop:6,width:'100%',padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,boxSizing:'border-box'}} placeholder="Describe other expense…" value={other}
         onChange={e=>{setOther(e.target.value);onChange(sel.map(x=>x==='Other'?e.target.value:x).filter(Boolean))}}/> }
     </div>
   );
@@ -39,20 +52,23 @@ const CO_LIST=[
   {slug:'mypharma',name:'MY Pharma',desc:'Pharmaceutical Distribution & Sales',icon:'💊',email:'pharmaadmin@demo.com'},
 ];
 const KPI_META=[
-  {key:'totalSales',   label:'Total Sales',       icon:'🧾', color:'#4f46e5', bg:'#ede9fe'},
-  {key:'totalPurchases',label:'Total Purchases',  icon:'🛒', color:'#0891b2', bg:'#e0f2fe'},
-  {key:'receivables',  label:'Receivables',        icon:'📥', color:'#16a34a', bg:'#dcfce7'},
-  {key:'payables',     label:'Payables',           icon:'📤', color:'#d97706', bg:'#fef3c7'},
-  {key:'bank',         label:'Bank Balance',       icon:'🏦', color:'#7c3aed', bg:'#f3e8ff'},
-  {key:'cash',         label:'Cash Balance',       icon:'💵', color:'#0f766e', bg:'#ccfbf1'},
-  {key:'income',       label:'Income',             icon:'📈', color:'#15803d', bg:'#f0fdf4'},
-  {key:'expenses',     label:'Expenses',           icon:'💸', color:'#b91c1c', bg:'#fef2f2'},
-  {key:'netProfit',    label:'Net Profit',         icon:'💰', color:'#1d4ed8', bg:'#dbeafe'},
+  {key:'totalSales',   label:'Total Sales',       icon:'🧾', color:'#4f46e5', bg:'#ede9fe', path:'/sales'},
+  {key:'totalPurchases',label:'Total Purchases',  icon:'🛒', color:'#0891b2', bg:'#e0f2fe', path:'/purchase'},
+  {key:'receivables',  label:'Receivables',        icon:'📥', color:'#16a34a', bg:'#dcfce7', path:'/reports?tab=sales'},
+  {key:'payables',     label:'Payables',           icon:'📤', color:'#d97706', bg:'#fef3c7', path:'/reports?tab=purchase'},
+  {key:'bank',         label:'Bank Balance',       icon:'🏦', color:'#7c3aed', bg:'#f3e8ff', path:'/bank-cash'},
+  {key:'cash',         label:'Cash Balance',       icon:'💵', color:'#0f766e', bg:'#ccfbf1', path:'/bank-cash'},
+  {key:'income',       label:'Income',             icon:'📈', color:'#15803d', bg:'#f0fdf4', path:'/reports?tab=pl'},
+  {key:'expenses',     label:'Expenses',           icon:'💸', color:'#b91c1c', bg:'#fef2f2', path:'/expenses'},
+  {key:'netProfit',    label:'Net Profit',         icon:'💰', color:'#1d4ed8', bg:'#dbeafe', path:'/reports?tab=pl'},
 ];
 
-function KpiCard({label,value,icon,color,bg}){
+function KpiCard({label,value,icon,color,bg,path}){
+  const navigate=useNavigate();
   return(
-    <div style={{background:'#fff',borderRadius:12,padding:'18px 20px',boxShadow:'0 1px 4px rgba(0,0,0,.06)',border:'1px solid #e2e6f0',display:'flex',alignItems:'center',gap:14}}>
+    <div onClick={()=>navigate(path)} style={{background:'#fff',borderRadius:12,padding:'18px 20px',boxShadow:'0 1px 4px rgba(0,0,0,.06)',border:'1px solid #e2e6f0',display:'flex',alignItems:'center',gap:14,cursor:'pointer',transition:'transform .15s,box-shadow .15s'}}
+      onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)';e.currentTarget.style.boxShadow='0 4px 12px rgba(0,0,0,.12)';}}
+      onMouseLeave={e=>{e.currentTarget.style.transform='';e.currentTarget.style.boxShadow='0 1px 4px rgba(0,0,0,.06)';}}>
       <div style={{width:46,height:46,borderRadius:12,background:bg,display:'flex',alignItems:'center',justifyContent:'center',fontSize:22,flexShrink:0}}>{icon}</div>
       <div style={{minWidth:0}}>
         <div style={{fontSize:11,color:'#64748b',fontWeight:600,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{label}</div>
@@ -62,10 +78,14 @@ function KpiCard({label,value,icon,color,bg}){
   );
 }
 
-function AlertBadge({label,value,icon}){
+function AlertBadge({label,value,icon,path}){
+  const navigate=useNavigate();
   const warn=value>0;
   return(
-    <div style={{background:warn?'#fff7ed':'#f8fafc',border:`1px solid ${warn?'#fed7aa':'#e2e6f0'}`,borderRadius:12,padding:'14px 18px',display:'flex',alignItems:'center',gap:12}}>
+    <div onClick={()=>navigate(path)} style={{background:warn?'#fff7ed':'#f8fafc',border:`1px solid ${warn?'#fed7aa':'#e2e6f0'}`,borderRadius:12,padding:'14px 18px',display:'flex',alignItems:'center',gap:12,cursor:'pointer',transition:'transform .15s,box-shadow .15s'}}
+      onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)';e.currentTarget.style.boxShadow='0 4px 10px rgba(0,0,0,.1)';}}
+      onMouseLeave={e=>{e.currentTarget.style.transform='';e.currentTarget.style.boxShadow='';}}
+    >
       <div style={{fontSize:24}}>{icon}</div>
       <div>
         <div style={{fontSize:22,fontWeight:700,color:warn?'#c2410c':'#374151'}}>{value}</div>
@@ -124,7 +144,7 @@ function Dashboard(){
 
       {/* ── KPI cards ── */}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:14,marginBottom:20}}>
-        {KPI_META.map(m=><KpiCard key={m.key} label={m.label} value={d[m.key]??0} icon={m.icon} color={m.color} bg={m.bg}/>)}
+        {KPI_META.map(m=><KpiCard key={m.key} label={m.label} value={d[m.key]??0} icon={m.icon} color={m.color} bg={m.bg} path={m.path}/>)}
       </div>
 
       {/* ── Alerts + Quick Actions ── */}
@@ -132,9 +152,9 @@ function Dashboard(){
         <div style={{background:'#fff',borderRadius:12,padding:'18px 20px',border:'1px solid #e2e6f0',boxShadow:'0 1px 4px rgba(0,0,0,.06)'}}>
           <div style={{fontSize:12,fontWeight:700,color:'#64748b',textTransform:'uppercase',letterSpacing:.5,marginBottom:14}}>🔔 Alerts</div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10}}>
-            <AlertBadge label="Overdue" icon="🔴" value={al.overdueCustomers??0}/>
-            <AlertBadge label="Due Soon" icon="🟡" value={al.dueSoon??0}/>
-            <AlertBadge label="Pending Suppliers" icon="🟠" value={al.pendingSuppliers??0}/>
+            <AlertBadge label="Overdue" icon="🔴" value={al.overdueCustomers??0} path="/sales"/>
+            <AlertBadge label="Due Soon" icon="🟡" value={al.dueSoon??0} path="/sales"/>
+            <AlertBadge label="Pending Suppliers" icon="🟠" value={al.pendingSuppliers??0} path="/purchase"/>
           </div>
         </div>
         <div style={{background:'#fff',borderRadius:12,padding:'18px 20px',border:'1px solid #e2e6f0',boxShadow:'0 1px 4px rgba(0,0,0,.06)'}}>
@@ -196,7 +216,7 @@ const GSTIN_STATE_MAP={'01':'Jammu and Kashmir','02':'Himachal Pradesh','03':'Pu
 const EMPTY_PARTY={type:'customer',name:'',businessType:'',category:'',contactPerson:'',ownerName:'',managerName:'',designation:'',registrationNumber:'',status:'active',
  address:{doorNo:'',street:'',area:'',city:'',district:'',state:'',country:'India',pinCode:'',full:''},
  mobile:'',alternateMobile:'',ownerMobile:'',managerMobile:'',whatsapp:'',email:'',website:'',emergencyContact:'',
- gstin:'',pan:'',gstRegType:'unregistered',gstRegDate:'',gstState:'',taxpayerType:'',tdsApplicable:false,tdsSection:'',
+ gstin:'',pan:'',gstRegType:'unregistered',gstRegDate:'',gstState:'',taxpayerType:'',tdsApplicable:false,tdsSection:'',tdsPercentage:0,
  ownerFullName:'',ownerAadhaar:'',ownerPan:'',managerFullName:'',managerContact:'',authorizedPerson:'',authorizedDesignation:'',
  bank:{holderName:'',bankName:'',branch:'',accountNo:'',ifsc:'',accountType:'',upiId:''},
  openingBalance:0};
@@ -317,6 +337,7 @@ function PartyForm({initial,onSave,onCancel}){
     <FField label="Taxpayer Type"><input style={inp} value={v.taxpayerType} onChange={e=>set('taxpayerType',e.target.value)} placeholder="e.g. Regular, SEZ"/></FField>
     <FField label="TDS Applicable"><select style={sel} value={v.tdsApplicable?'yes':'no'} onChange={e=>set('tdsApplicable',e.target.value==='yes')}><option value="no">No</option><option value="yes">Yes</option></select></FField>
     {v.tdsApplicable&&<FField label="TDS Section"><input style={inp} value={v.tdsSection} onChange={e=>set('tdsSection',e.target.value)} placeholder="e.g. 194C"/></FField>}
+    {v.tdsApplicable&&<FField label="TDS Percentage (%)"><input style={inp} type="number" min="0" max="100" step="0.01" value={v.tdsPercentage} onChange={e=>set('tdsPercentage',e.target.value)} placeholder="e.g. 2"/></FField>}
    </div>}
 
    {open.owner&&<div style={{border:'1px solid #e2e8f0',borderRadius:8,marginBottom:10,padding:14,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px'}}>
@@ -357,26 +378,28 @@ function PartyForm({initial,onSave,onCancel}){
  );
 }
 
-function PartyRow({p,onEdit,onDelete}){
+const truncCell={overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',maxWidth:0};
+function PartyRow({p,onEdit,onDelete,canEdit}){
  const addr=p.address?.city?[p.address.city,p.address.state].filter(Boolean).join(', '):p.address?.full||'';
  return(
   <tr>
-   <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:p.type==='customer'?'#dbeafe':'#fef3c7',color:p.type==='customer'?'#1d4ed8':'#92400e'}}>{p.type}</span></td>
-   <td><div style={{fontWeight:600,fontSize:13}}>{p.name}</div>{p.businessType&&<div style={{fontSize:11,color:'#6b7280'}}>{p.businessType}</div>}</td>
-   <td>{p.mobile||'—'}</td>
-   <td>{p.gstin||'—'}</td>
-   <td>{p.pan||'—'}</td>
-   <td style={{fontSize:12}}>{addr||'—'}</td>
-   <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:p.status==='active'?'#dcfce7':'#fee2e2',color:p.status==='active'?'#166534':'#991b1b'}}>{p.status||'active'}</span></td>
-   <td>
-    <button onClick={onEdit} style={{marginRight:4}}>Edit</button>
-    <button onClick={onDelete}>Delete</button>
+   <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:p.type==='customer'?'#dbeafe':'#fef3c7',color:p.type==='customer'?'#1d4ed8':'#92400e',whiteSpace:'nowrap'}}>{p.type}</span></td>
+   <td style={truncCell}><div style={{fontWeight:600,fontSize:13,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={p.name}>{p.name}</div>{p.businessType&&<div style={{fontSize:11,color:'#6b7280',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.businessType}</div>}</td>
+   <td style={{whiteSpace:'nowrap'}}>{p.mobile||'—'}</td>
+   <td style={{...truncCell,fontFamily:'monospace',fontSize:12}} title={p.gstin||''}>{p.gstin||'—'}</td>
+   <td style={{fontFamily:'monospace',fontSize:12,whiteSpace:'nowrap'}}>{p.pan||'—'}</td>
+   <td>{p.tdsApplicable?<span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:'#fef3c7',color:'#92400e',whiteSpace:'nowrap'}}>{p.tdsSection||'TDS'} {p.tdsPercentage?p.tdsPercentage+'%':''}</span>:'—'}</td>
+   <td style={{...truncCell,fontSize:12}} title={addr}>{addr||'—'}</td>
+   <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:p.status==='active'?'#dcfce7':'#fee2e2',color:p.status==='active'?'#166534':'#991b1b',whiteSpace:'nowrap'}}>{p.status||'active'}</span></td>
+   <td style={{whiteSpace:'nowrap'}}>
+    {canEdit&&<button onClick={onEdit} style={{marginRight:4}}>Edit</button>}
+    {canEdit&&<button onClick={onDelete}>Delete</button>}
    </td>
   </tr>
  );
 }
 
-function MParties(){
+function MParties({canAdd,canEdit}){
  const[n,setN]=useState(0),R=()=>setN(n+1);
  const[all,setAll]=useState([]);
  const[search,setSearch]=useState('');
@@ -390,7 +413,6 @@ function MParties(){
  },[n,search,filter]);
 
  const startEdit=p=>{
-  // normalise nested objects that may come as strings from old records
   const norm={...EMPTY_PARTY,...p,
    address:{...EMPTY_PARTY.address,...(typeof p.address==='object'?p.address:{full:p.address||''})},
    bank:{...EMPTY_PARTY.bank,...(p.bank||{})},
@@ -407,31 +429,47 @@ function MParties(){
  return(
   <>
    <div style={{display:'flex',gap:8,marginBottom:12,flexWrap:'wrap',alignItems:'center'}}>
-    <button className="p" onClick={()=>setMode('add')}>+ Add New</button>
+    {canAdd&&<button className="p" onClick={()=>setMode('add')}>+ Add New</button>}
     <input style={{flex:1,minWidth:180,padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13}} placeholder="Search by name, mobile, GSTIN, PAN…" value={search} onChange={e=>setSearch(e.target.value)}/>
     <select style={{padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,background:'#fff'}} value={filter} onChange={e=>setFilter(e.target.value)}>
      <option value="">All types</option><option value="customer">Customers</option><option value="supplier">Suppliers</option>
     </select>
    </div>
    <div className="table-wrap">
-    <table><thead><tr><th>Type</th><th>Name</th><th>Mobile</th><th>GSTIN</th><th>PAN</th><th>City/State</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>{all.map(p=><PartyRow key={p._id} p={p} onEdit={()=>startEdit(p)} onDelete={rm('/parties/'+p._id,R)}/>)}</tbody>
+    <table style={{tableLayout:'fixed',width:'100%'}}>
+     <colgroup>
+      <col style={{width:90}}/>
+      <col style={{width:'22%'}}/>
+      <col style={{width:110}}/>
+      <col style={{width:150}}/>
+      <col style={{width:110}}/>
+      <col style={{width:110}}/>
+      <col style={{width:'15%'}}/>
+      <col style={{width:80}}/>
+      <col style={{width:130}}/>
+     </colgroup>
+     <thead><tr><th>Type</th><th>Name</th><th>Mobile</th><th>GSTIN</th><th>PAN</th><th>TDS</th><th>City/State</th><th>Status</th><th>Actions</th></tr></thead>
+     <tbody>{all.map(p=><PartyRow key={p._id} p={p} canEdit={canEdit} onEdit={()=>startEdit(p)} onDelete={rm('/parties/'+p._id,R)}/>)}</tbody>
     </table>
    </div>
   </>
  );
 }
 
-function MAccounts(){
+function MAccounts({canAdd,canEdit}){
   const[n,setN]=useState(0),R=()=>setN(n+1),acc=useLoad('/accounts',n);
+  const navigate=useNavigate();
   return(
     <>
-      <Form onSubmit={async v=>{await api('/accounts','POST',v);R()}} fields={[
+      <div style={{display:'flex',justifyContent:'flex-end',marginBottom:10}}>
+        <button onClick={()=>navigate('/expenses')} style={{padding:'7px 16px',borderRadius:6,border:'1px solid #4f46e5',background:'#ede9fe',color:'#4f46e5',fontSize:13,fontWeight:600,cursor:'pointer'}}>💸 Go to Expenses →</button>
+      </div>
+      {canAdd&&<Form onSubmit={async v=>{await api('/accounts','POST',v);R()}} fields={[
         {name:'group',label:'Kind',options:['bank','expense']},{name:'name',label:'Name'},
         {name:'accountNo',label:'A/c no',req:false},{name:'ifsc',label:'IFSC',req:false},
-        {name:'openingBalance',label:'Opening balance',type:'number',req:false}]}/>
+        {name:'openingBalance',label:'Opening balance',type:'number',req:false}]}/>}
       <Table rows={acc.filter?.(a=>['bank','cash','expense'].includes(a.group))} cols={['name','group','accountNo','ifsc']}
-        actions={a=><button onClick={rm('/accounts/'+a._id,R)}>Delete</button>}/>
+        actions={canEdit?a=><button onClick={rm('/accounts/'+a._id,R)}>Delete</button>:undefined}/>
     </>
   );
 }
@@ -469,7 +507,7 @@ const CF=({label,children})=>(
  </div>
 );
 
-function ContactMaster(){
+function ContactMaster({canAdd,canEdit}){
  const[all,setAll]=useState([]),[n,setN]=useState(0),R=()=>setN(c=>c+1);
  const[mode,setMode]=useState('list'),[editing,setEditing]=useState(null);
  const[v,setV]=useState(EMPTY_CONTACT),[files,setFiles]=useState({}),[err,setErr]=useState('');
@@ -602,7 +640,7 @@ function ContactMaster(){
  return(
   <>
    <div style={{display:'flex',gap:8,marginBottom:12}}>
-    <button className="p" onClick={startAdd}>+ Add Contact</button>
+    {canAdd&&<button className="p" onClick={startAdd}>+ Add Contact</button>}
    </div>
    <div className="table-wrap">
     <table><thead><tr><th>Company</th><th>Contact Person</th><th>Mobile</th><th>Email</th><th>GST Type</th><th>Active</th><th>Actions</th></tr></thead>
@@ -615,8 +653,8 @@ function ContactMaster(){
       <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:c.gstRegType==='registered'?'#dbeafe':c.gstRegType==='composition'?'#fef3c7':'#f3f4f6',color:c.gstRegType==='registered'?'#1d4ed8':c.gstRegType==='composition'?'#92400e':'#374151'}}>{c.gstRegType}</span></td>
       <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:c.isActive?'#dcfce7':'#fee2e2',color:c.isActive?'#166534':'#991b1b'}}>{c.isActive?'Yes':'No'}</span></td>
       <td>
-       <button onClick={()=>startEdit(c)} style={{marginRight:4}}>Edit</button>
-       <button onClick={rm('/contacts/'+c._id,R)}>Delete</button>
+       {canEdit&&<button onClick={()=>startEdit(c)} style={{marginRight:4}}>Edit</button>}
+       {canEdit&&<button onClick={rm('/contacts/'+c._id,R)}>Delete</button>}
       </td>
      </tr>
     ))}</tbody>
@@ -626,16 +664,20 @@ function ContactMaster(){
  );
 }
 
+const RESTRICTED_COS=['zydus','zenex','bluecross'];
+function getPerms(u){const co=u.selectedCompany;const full=u.isSuperAdmin===true||co==='pampa'||co==='may'||co==='mypharma';return{canAdd:full||RESTRICTED_COS.includes(co),canEdit:full};}
+
 function Masters(){
   const[sub,setSub]=useState('parties');
   const tabs=[['parties','Customer / Supplier'],['accounts','Bank / Expense Head'],['items','Product / Service'],['contacts','Contact Master']];
+  const{canAdd,canEdit}=getPerms(JSON.parse(localStorage.user||'{}'));
   return(
     <>
       <div className="sub-tabs">{tabs.map(([k,l])=><button key={k} className={sub===k?'on':''} onClick={()=>setSub(k)}>{l}</button>)}</div>
-      {sub==='parties'&&<MParties/>}
-      {sub==='accounts'&&<MAccounts/>}
-      {sub==='items'&&<Items/>}
-      {sub==='contacts'&&<ContactMaster/>}
+      {sub==='parties'&&<MParties canAdd={canAdd} canEdit={canEdit}/>}
+      {sub==='accounts'&&<MAccounts canAdd={canAdd} canEdit={canEdit}/>}
+      {sub==='items'&&<Items canAdd={canAdd} canEdit={canEdit}/>}
+      {sub==='contacts'&&<ContactMaster canAdd={canAdd} canEdit={canEdit}/>}
     </>
   );
 }
@@ -815,19 +857,33 @@ function PayModal({inv,banks,sales,onClose,onDone}){
 
 function Invoices({kind}){
   const[n,setN]=useState(0),R=()=>setN(n+1);const sales=kind==='sales';
-  const parties=useLoad('/parties?type='+(sales?'customer':'supplier'),n),
+  const{canEdit}=getPerms(JSON.parse(localStorage.user||'{}'));
+  const parties=useLoad('/parties'+(sales?'?type=customer':''),n),
         inv=useLoad('/invoices?kind='+kind,n),
         banks=[...useLoad('/accounts?group=bank',n),...useLoad('/accounts?group=cash',n)];
   const[compExp,setCompExp]=useState([]),[manualParty,setManualParty]=useState(false),[manualVal,setManualVal]=useState('');
-  const[payInv,setPayInv]=useState(null);
+  const[fv,setFv]=useState({}),[ferr,setFerr]=useState('');
+  const[payInv,setPayInv]=useState(null),[viewInv,setViewInv]=useState(null);
   const pay=i=>setPayInv(i);
   const sign=async i=>{try{await api(`/invoices/${i._id}/sign`,'POST');R()}catch(e){alert(e.message)}};
   const del=async i=>{if(confirm('Delete invoice?'))try{await api('/invoices/'+i._id,'DELETE');R()}catch(e){alert(e.message)}};
   const refund=async i=>{const amount=prompt('Refund amount');if(!amount)return;try{await api(`/invoices/${i._id}/refund`,'POST',{amount,account:banks[0]._id,date:today()});R()}catch(e){alert(e.message)}};
   const statusBadge=s=>{const m={paid:'badge-paid',partial:'badge-partial',unpaid:'badge-unpaid',pending:'badge-pending'};return <span className={`badge ${m[s]||'badge-pending'}`}>{s}</span>};
+
+  const handleFvChange=(k,val)=>{
+    const next={...fv,[k]:val};
+    if(['qty','rate','gstRate'].includes(k)){
+      const q=+next.qty||0,r=+next.rate||0,g=+next.gstRate||0;
+      if(q&&r) next.amount=+(q*r).toFixed(2);
+      if(next.amount&&g) next.tax=+(+next.amount*g/100).toFixed(2);
+    }
+    setFv(next);
+  };
+
   return(
     <>
       {payInv&&<PayModal inv={payInv} banks={banks} sales={sales} onClose={()=>setPayInv(null)} onDone={()=>{setPayInv(null);R();}}/>}
+      {viewInv&&<AlertDetailModal inv={viewInv} onClose={()=>setViewInv(null)}/>}
       {!sales&&<div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
         <span style={{fontSize:13,color:'var(--muted)',fontWeight:500}}>Supplier:</span>
         <div style={{display:'flex',background:'#f1f5f9',borderRadius:8,padding:3,gap:2}}>
@@ -836,20 +892,24 @@ function Invoices({kind}){
         </div>
         {manualParty&&<input style={{flex:1,minWidth:180}} placeholder="Type supplier name…" value={manualVal} onChange={e=>setManualVal(e.target.value)}/>}
       </div>}
-      <Form label="Save invoice" onSubmit={async v=>{
-        if(!sales&&manualParty){
-          if(!manualVal.trim())throw new Error('Enter supplier name');
-          let p=parties?.find(x=>x.name.toLowerCase()===manualVal.trim().toLowerCase());
-          if(!p)p=await api('/parties','POST',{type:'supplier',name:manualVal.trim()});
-          v.party=p._id;
-        }
-        if(v.qty&&v.rate){v.amount=v.qty*v.rate;if(!v.tax)v.tax=v.amount*(+v.gstRate||0)/100}
-        if(!v.amount)throw new Error('Enter amount or qty & rate');
-        const f=new FormData();Object.entries({...v,kind}).forEach(([k,x])=>f.append(k,x));
-        f.append('companyExpenses',JSON.stringify(compExp));
-        await api('/invoices','POST',f,true);setCompExp([]);setManualVal('');R()}}
-        fields={[
-          ...(!sales&&manualParty?[]:[{name:'party',label:sales?'Customer':'Supplier',options:parties.map?.(p=>({value:p._id,label:p.name}))||[]}]),
+      <form onSubmit={async e=>{
+        e.preventDefault();setFerr('');
+        try{
+          const v={...fv};
+          if(!sales&&manualParty){
+            if(!manualVal.trim())throw new Error('Enter supplier name');
+            let p=parties?.find(x=>x.name.toLowerCase()===manualVal.trim().toLowerCase());
+            if(!p)p=await api('/parties','POST',{type:'supplier',name:manualVal.trim()});
+            v.party=p._id;
+          }
+          if(v.qty&&v.rate){v.amount=+(+v.qty*+v.rate).toFixed(2);if(!v.tax&&v.gstRate)v.tax=+(v.amount*+v.gstRate/100).toFixed(2);}
+          if(!v.amount)throw new Error('Enter amount or qty & rate');
+          const f=new FormData();Object.entries({...v,kind}).forEach(([k,x])=>{if(x!==''&&x!==undefined&&x!==null)f.append(k,x);});
+          f.append('companyExpenses',JSON.stringify(compExp));
+          await api('/invoices','POST',f,true);setCompExp([]);setManualVal('');setFv({});R();
+        }catch(x){setFerr(x.message);}
+      }}>
+        {[...(!sales&&manualParty?[]:[{name:'party',label:sales?'Customer':'Supplier',options:parties?.map(p=>({value:p._id,label:p.name}))||[]}]),
           ...(sales?[{name:'salesType',label:'Sales type',options:['product','service','reimbursement']}]:[]),
           {name:'number',label:'Invoice no'},{name:'date',label:'Date',type:'date'},
           {name:'dueDate',label:'Due date',type:'date',req:false},
@@ -857,9 +917,18 @@ function Invoices({kind}){
           {name:'gstRate',label:'GST %',type:'number',req:false},{name:'amount',label:'Amount (or qty×rate)',type:'number',req:false},
           {name:'tax',label:'GST amount',type:'number',req:false},
           {name:'reminderDays',label:'Reminder days (15)',type:'number',req:false},
-          {name:'description',label:'Description',req:false},{name:'file',label:'Invoice PDF/image',type:'file'}]}>
+          {name:'description',label:'Description',req:false},{name:'file',label:'Invoice PDF/image',type:'file'}
+        ].map(f=>f.options&&!(f.options[0]==='')
+          ?<select key={f.name} required={f.req!==false} value={fv[f.name]||''} onChange={e=>handleFvChange(f.name,e.target.value)}>
+              <option value="">{f.label}</option>{f.options.map(o=><option key={o.value||o} value={o.value||o}>{o.label||o}</option>)}
+            </select>
+          :<input key={f.name} type={f.type||'text'} placeholder={f.label} title={f.label} required={f.req!==false&&f.type!=='file'}
+              value={f.type==='file'?undefined:fv[f.name]||''}
+              onChange={e=>handleFvChange(f.name,f.type==='file'?e.target.files[0]:e.target.value)}/>
+        )}
         <CompanyExpenses value={compExp} onChange={setCompExp}/>
-      </Form>
+        <button className="p">Save invoice</button><span className="err">{ferr}</span>
+      </form>
       <div className="table-wrap">
         <table><thead><tr><th>No</th><th>Party</th><th>Date</th><th>Total</th><th>Paid</th><th>Status</th><th>File</th><th>Actions</th></tr></thead>
         <tbody>{inv.map?.(i=><tr key={i._id}>
@@ -867,11 +936,14 @@ function Invoices({kind}){
           <td>{inr(i.total)}</td><td>{inr(i.paid)}</td><td>{statusBadge(i.status)}</td>
           <td>{i.file&&<a href={i.file} target="_blank">view</a>}</td>
           <td>
-            <button onClick={()=>pay(i)}>{sales?'Receive':'Pay'}</button>
-            {sales&&i.paid>0&&<button onClick={()=>refund(i)}>Refund</button>}
-            <button onClick={()=>sign(i)}>{i.signedBy?'Re-sign':'Sign'}</button>
-            <button onClick={()=>printInvoice(i._id)}>Print</button>
-            <button onClick={()=>del(i)}>Del</button>
+            <div style={{display:'flex',flexWrap:'wrap',gap:4}}>
+              <button onClick={()=>setViewInv(i)}>View</button>
+              <button onClick={()=>pay(i)}>{sales?'Receive':'Pay'}</button>
+              {sales&&i.paid>0&&<button onClick={()=>refund(i)}>Refund</button>}
+              <button onClick={()=>sign(i)}>{i.signedBy?'Re-sign':'Sign'}</button>
+              <button onClick={()=>printInvoice(i._id)}>Print</button>
+              {canEdit&&<button onClick={()=>del(i)}>Del</button>}
+            </div>
           </td>
         </tr>)}</tbody></table>
       </div>
@@ -914,8 +986,181 @@ const TAX_ROUTES=[
   {k:'TDS Collection',icon:'🏷️',path:'/tax/tds-collection',el:<TdsCollection/>},
   {k:'TDS Deduction',icon:'✂️',path:'/tax/tds-deduction',el:<TdsDeduction/>},
 ];
+function AlertDetailModal({inv,onClose}){
+  const apiBase=import.meta.env.VITE_API||'';
+  const R=r=><div style={{display:'flex',justifyContent:'space-between',padding:'9px 0',borderBottom:'1px solid #f1f5f9',fontSize:13}}><span style={{color:'#64748b',fontWeight:500}}>{r[0]}</span><span style={{fontWeight:600,color:'#1e293b',textAlign:'right',maxWidth:'60%'}}>{r[1]||'—'}</span></div>;
+  const statusColor={paid:'#16a34a',partial:'#d97706',outstanding:'#dc2626',pending:'#ea580c'};
+  const s=inv.status;
+  return(
+    <div style={{position:'fixed',inset:0,background:'rgba(15,23,42,.6)',zIndex:2000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+      <div style={{background:'#fff',borderRadius:16,width:'100%',maxWidth:560,maxHeight:'92vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.25)'}}>
+        <div style={{background:'linear-gradient(135deg,#1e1b4b,#4f46e5)',padding:'18px 22px',borderRadius:'16px 16px 0 0',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+          <div>
+            <div style={{color:'#fff',fontWeight:700,fontSize:16}}>Invoice Details</div>
+            <div style={{color:'rgba(255,255,255,.65)',fontSize:12,marginTop:2}}>#{inv.number} · {inv.party?.name||inv.party}</div>
+          </div>
+          <button onClick={onClose} style={{background:'rgba(255,255,255,.15)',border:'none',color:'#fff',borderRadius:8,width:30,height:30,fontSize:18,cursor:'pointer',lineHeight:1}}>×</button>
+        </div>
+        <div style={{padding:'20px 22px'}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
+            <span style={{fontSize:11,fontWeight:700,padding:'4px 12px',borderRadius:20,background:statusColor[s]+'22',color:statusColor[s]||'#374151',textTransform:'uppercase',letterSpacing:.5}}>{s}</span>
+            <div style={{display:'flex',gap:8}}>
+              {inv.file&&<a href={inv.file} target="_blank" style={{padding:'7px 16px',borderRadius:8,background:'#4f46e5',color:'#fff',fontSize:12,fontWeight:600,textDecoration:'none'}}>📄 View File</a>}
+              <button onClick={()=>printInvoice(inv._id)} style={{padding:'7px 16px',borderRadius:8,background:'#f8fafc',border:'1px solid #e2e8f0',fontSize:12,fontWeight:600,cursor:'pointer',color:'#374151'}}>🖨 Print</button>
+            </div>
+          </div>
+          {R(['Invoice No',inv.number])}
+          {R(['Party',inv.party?.name||inv.party])}
+          {R(['Invoice Date',inv.date?.slice(0,10)])}
+          {R(['Due Date',inv.dueDate?.slice(0,10)])}
+          {R(['Description',inv.description])}
+          {R(['Qty',inv.qty])}
+          {R(['Rate',inv.rate?inr(inv.rate):null])}
+          {R(['GST %',inv.gstRate?inv.gstRate+'%':null])}
+          {R(['Amount',inr(inv.amount)])}
+          {R(['GST Amount',inv.tax?inr(inv.tax):null])}
+          <div style={{display:'flex',justifyContent:'space-between',padding:'12px 0',borderBottom:'1px solid #f1f5f9',fontSize:14}}><span style={{fontWeight:700,color:'#1e293b'}}>Total</span><span style={{fontWeight:800,color:'#4f46e5'}}>{inr(inv.total)}</span></div>
+          {R(['Paid',inr(inv.paid)])}
+          <div style={{display:'flex',justifyContent:'space-between',padding:'12px 0',fontSize:14}}><span style={{fontWeight:700,color:'#1e293b'}}>Balance Due</span><span style={{fontWeight:800,color:'#dc2626'}}>{inr(inv.total-inv.paid)}</span></div>
+          {inv.signedBy&&R(['Signed By',inv.signedBy])}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AlertsPage(){
+  const[salesInv,setSalesInv]=useState(null);
+  const[purchInv,setPurchInv]=useState(null);
+  const[tab,setTab]=useState('overdue');
+  const[detail,setDetail]=useState(null);
+  const now=new Date(),soon=new Date(now.getTime()+7*864e5);
+
+  useEffect(()=>{
+    api('/invoices?kind=sales').then(rows=>setSalesInv(rows.filter(r=>['outstanding','partial'].includes(r.status)))).catch(()=>setSalesInv([]));
+    api('/invoices?kind=purchase').then(rows=>setPurchInv(rows.filter(r=>['outstanding','partial'].includes(r.status)))).catch(()=>setPurchInv([]));
+  },[]);
+
+  const overdue=salesInv?.filter(r=>r.dueDate&&new Date(r.dueDate)<now);
+  const dueSoon=salesInv?.filter(r=>r.dueDate&&new Date(r.dueDate)>=now&&new Date(r.dueDate)<=soon);
+
+  const TABS=[
+    {k:'overdue',icon:'🔴',label:'Overdue Customers',data:overdue,color:'#dc2626',bg:'#fef2f2'},
+    {k:'dueSoon',icon:'🟡',label:'Due Soon',data:dueSoon,color:'#d97706',bg:'#fffbeb'},
+    {k:'pending',icon:'🟠',label:'Pending Suppliers',data:purchInv,color:'#ea580c',bg:'#fff7ed'},
+  ];
+  const active=TABS.find(t=>t.k===tab);
+  const rows=active?.data;
+  const daysLeft=d=>{if(!d)return null;return Math.ceil((new Date(d)-now)/864e5);};
+  const thStyle={padding:'10px 14px',textAlign:'left',fontWeight:600,color:'#64748b',fontSize:11,textTransform:'uppercase',letterSpacing:.4,borderBottom:'2px solid #e2e8f0',whiteSpace:'nowrap',background:'#f8fafc'};
+
+  return(
+    <div style={{maxWidth:1100}}>
+      {detail&&<AlertDetailModal inv={detail} onClose={()=>setDetail(null)}/>}
+      <div style={{fontSize:16,fontWeight:700,color:'#1e293b',marginBottom:20}}>🔔 Alerts</div>
+
+      {/* Summary cards */}
+      <div style={{display:'flex',gap:12,marginBottom:24,flexWrap:'wrap'}}>
+        {TABS.map(({k,icon,label,data,color,bg})=>(
+          <div key={k} onClick={()=>setTab(k)}
+            style={{flex:1,minWidth:140,padding:'10px 16px',borderRadius:10,background:tab===k?bg:'#fff',
+              border:`2px solid ${tab===k?color:'#e2e8f0'}`,cursor:'pointer',transition:'all .15s',
+              boxShadow:tab===k?`0 4px 14px ${color}33`:'',display:'flex',alignItems:'center',gap:12}}>
+            <span style={{fontSize:22}}>{icon}</span>
+            <div>
+              <div style={{fontSize:22,fontWeight:800,color,lineHeight:1}}>{data?data.length:'…'}</div>
+              <div style={{fontSize:11,fontWeight:600,color:'#64748b',textTransform:'uppercase',letterSpacing:.5,marginTop:3}}>{label}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div style={{background:'#fff',borderRadius:12,border:'1px solid #e2e8f0',overflow:'hidden',boxShadow:'0 1px 4px rgba(0,0,0,.06)'}}>
+        <div style={{padding:'14px 20px',borderBottom:'1px solid #e2e8f0',display:'flex',alignItems:'center',gap:8}}>
+          <span style={{fontSize:16}}>{active?.icon}</span>
+          <span style={{fontWeight:700,fontSize:14,color:'#1e293b'}}>{active?.label}</span>
+          <span style={{marginLeft:'auto',fontSize:12,color:'#64748b'}}>{rows?.length??0} record{rows?.length!==1?'s':''}</span>
+        </div>
+        {!rows?(
+          <div style={{padding:40,textAlign:'center',color:'#94a3b8'}}>Loading…</div>
+        ):rows.length===0?(
+          <div style={{padding:40,textAlign:'center',color:'#94a3b8',fontSize:14}}>✅ No {active?.label.toLowerCase()}</div>
+        ):(
+          <div style={{overflowX:'auto'}}>
+            <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Invoice No</th>
+                  <th style={thStyle}>Party</th>
+                  <th style={thStyle}>Inv Date</th>
+                  <th style={thStyle}>Due Date</th>
+                  <th style={thStyle}>Days</th>
+                  <th style={{...thStyle,textAlign:'right'}}>Total</th>
+                  <th style={{...thStyle,textAlign:'right'}}>Paid</th>
+                  <th style={{...thStyle,textAlign:'right'}}>Balance</th>
+                  <th style={thStyle}>Status</th>
+                  <th style={thStyle}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r,i)=>{
+                  const d=daysLeft(r.dueDate);
+                  const ov=d!==null&&d<0;
+                  const sc={paid:'#16a34a',partial:'#d97706',outstanding:'#dc2626',pending:'#ea580c'};
+                  return(
+                    <tr key={r._id||i} style={{borderBottom:'1px solid #f1f5f9',background:i%2?'#fafafa':'#fff'}}
+                      onMouseEnter={e=>e.currentTarget.style.background='#f0f9ff'}
+                      onMouseLeave={e=>e.currentTarget.style.background=i%2?'#fafafa':'#fff'}>
+                      <td style={{padding:'11px 14px',fontWeight:700,color:'#4f46e5',whiteSpace:'nowrap'}}>{r.number}</td>
+                      <td style={{padding:'11px 14px',fontWeight:500,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.party?.name||r.party}</td>
+                      <td style={{padding:'11px 14px',color:'#64748b',whiteSpace:'nowrap'}}>{r.date?.slice(0,10)||'—'}</td>
+                      <td style={{padding:'11px 14px',color:'#374151',whiteSpace:'nowrap'}}>{r.dueDate?.slice(0,10)||'—'}</td>
+                      <td style={{padding:'11px 14px'}}>
+                        {d!==null?(
+                          <span style={{fontSize:11,fontWeight:700,padding:'3px 9px',borderRadius:20,whiteSpace:'nowrap',
+                            background:ov?'#fee2e2':d<=3?'#fef3c7':'#dcfce7',
+                            color:ov?'#dc2626':d<=3?'#d97706':'#16a34a'}}>
+                            {ov?`${Math.abs(d)}d overdue`:d===0?'Today':`${d}d left`}
+                          </span>
+                        ):'—'}
+                      </td>
+                      <td style={{padding:'11px 14px',textAlign:'right',fontWeight:600}}>{inr(r.total)}</td>
+                      <td style={{padding:'11px 14px',textAlign:'right',color:'#16a34a'}}>{inr(r.paid)}</td>
+                      <td style={{padding:'11px 14px',textAlign:'right',fontWeight:700,color:active?.color}}>{inr(r.total-r.paid)}</td>
+                      <td style={{padding:'11px 14px'}}>
+                        <span style={{fontSize:11,fontWeight:600,padding:'3px 9px',borderRadius:20,background:(sc[r.status]||'#94a3b8')+'22',color:sc[r.status]||'#94a3b8',textTransform:'capitalize'}}>{r.status}</span>
+                      </td>
+                      <td style={{padding:'11px 14px'}}>
+                        <button onClick={()=>setDetail(r)}
+                          style={{padding:'5px 14px',borderRadius:7,border:'1px solid #4f46e5',background:'#ede9fe',color:'#4f46e5',fontSize:12,fontWeight:600,cursor:'pointer',whiteSpace:'nowrap'}}>
+                          👁 View
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr style={{background:'#f8fafc',borderTop:'2px solid #e2e8f0'}}>
+                  <td colSpan={5} style={{padding:'10px 14px',fontWeight:700,fontSize:12,color:'#374151'}}>TOTAL ({rows.length} invoices)</td>
+                  <td style={{padding:'10px 14px',textAlign:'right',fontWeight:700}}>{inr(rows.reduce((s,r)=>s+r.total,0))}</td>
+                  <td style={{padding:'10px 14px',textAlign:'right',fontWeight:700,color:'#16a34a'}}>{inr(rows.reduce((s,r)=>s+r.paid,0))}</td>
+                  <td style={{padding:'10px 14px',textAlign:'right',fontWeight:800,color:active?.color}}>{inr(rows.reduce((s,r)=>s+(r.total-r.paid),0))}</td>
+                  <td colSpan={2}/>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const ROUTES=[
   {k:'Dashboard',icon:'📊',path:'/dashboard',el:<Dashboard/>},
+  {k:'Alerts',icon:'🔔',path:'/alerts',el:<AlertsPage/>},
   {k:'Masters',icon:'🗂️',path:'/masters',el:<Masters/>},
   {k:'Sales Entry',icon:'🖨️',path:'/sales-entry',el:<SalesEntry/>},
   {k:'Generate Invoice',icon:'🧾',path:'/generate-invoice',el:<GenerateSalesInvoice/>},
@@ -964,12 +1209,15 @@ function TaxGroup({open,setOpen,closeSidebar}){
 }
 
 export default function App(){
-  const[ok,setOk]=useState(!!localStorage.token),[sideOpen,setSideOpen]=useState(false),[taxOpen,setTaxOpen]=useState(false);
+  const isTokenValid=()=>{
+    const t=localStorage.token;
+    if(!t)return false;
+    try{const p=JSON.parse(atob(t.split('.')[1]));return p.exp*1000>Date.now();}catch{return false;}
+  };
+  const[ok,setOk]=useState(isTokenValid),[sideOpen,setSideOpen]=useState(false),[taxOpen,setTaxOpen]=useState(false);
   const navigate=useNavigate();
-  const[selCo,setSelCo]=useState(null);
   if(!ok){
-    if(!selCo)return <LandingPage onSelect={setSelCo}/>;
-    return <CompanyLoginScreen company={selCo} onBack={()=>setSelCo(null)} done={()=>{setOk(true);setSelCo(null);navigate('/dashboard')}}/>;
+    return <CompanyLoginScreen done={()=>{setOk(true);navigate('/dashboard')}}/>;
   }
   const user=JSON.parse(localStorage.user||'{}');
   const allRoutes=ROUTES.filter(r=>!r.adminOnly||user.role==='admin');
@@ -981,13 +1229,13 @@ export default function App(){
       <aside className={`sidebar${sideOpen?' open':''}`}>
         <div className="sidebar-logo"><span>📒</span>{user.companyName||'Accounting'}</div>
         <nav className="sidebar-nav">
-          {allRoutes.slice(0,6).map(({k,icon,path})=>(
+          {allRoutes.slice(0,7).map(({k,icon,path})=>(
             <NavLink key={k} to={path} className={({isActive})=>isActive?'on':''} onClick={closeSide}>
               <span className="nav-icon">{icon}</span>{k}
             </NavLink>
           ))}
           <TaxGroup open={taxOpen} setOpen={setTaxOpen} closeSidebar={closeSide}/>
-          {allRoutes.slice(6).map(({k,icon,path})=>(
+          {allRoutes.slice(7).map(({k,icon,path})=>(
             <NavLink key={k} to={path} className={({isActive})=>isActive?'on':''} onClick={closeSide}>
               <span className="nav-icon">{icon}</span>{k}
             </NavLink>

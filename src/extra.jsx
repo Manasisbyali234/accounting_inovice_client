@@ -43,8 +43,9 @@ const UOM_OPTIONS=['Nos','Kg','Litre','Hours','Days','Box','Meter','Pcs','Set','
 const RATE_FROM=['Fixed','Negotiable','Contract'];
 const ITEM_PREFIXES=['Mr.','Mrs.','Ms.','Dr.','Prof.'];
 const EMPTY_ITEM={name:'',prefix:'',hsnSac:'',unit:'',kind:'product',rate:'',rateFrom:'fixed',description:'',gstRate:'',cgst:'',sgst:'',igst:'',isActive:true};
+function FF({label,children}){return <div style={{display:'flex',flexDirection:'column',gap:3}}><label style={{fontSize:11,color:'#6b7280',fontWeight:500}}>{label}</label>{children}</div>;}
 
-export function Items(){
+export function Items({canAdd=true,canEdit=true}){
  const[n,setN]=useState(0),R=()=>setN(c=>c+1);
  const[all,setAll]=useState([]),[mode,setMode]=useState('list'),[editing,setEditing]=useState(null);
  const[v,setV]=useState(EMPTY_ITEM),[err,setErr]=useState('');
@@ -70,7 +71,6 @@ export function Items(){
  const inp2={width:'100%',padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,boxSizing:'border-box'};
  const sel2={...inp2,background:'#fff'};
  const row2={display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px 20px',marginBottom:12};
- const FF=({label,children})=>(<div style={{display:'flex',flexDirection:'column',gap:3}}><label style={{fontSize:11,color:'#6b7280',fontWeight:500}}>{label}</label>{children}</div>);
 
  if(mode==='form') return(
   <>
@@ -84,7 +84,7 @@ export function Items(){
      </div>
      <div style={{padding:'20px 24px'}}>
       <div style={row2}>
-       <FF label="Item Name *"><input style={inp2} value={v.name} onChange={e=>set('name',e.target.value)} placeholder="Item name" required/></FF>
+       <FF label="Firm Name *"><input style={inp2} value={v.name} onChange={e=>set('name',e.target.value)} placeholder="Firm name" required/></FF>
        <FF label="Prefix"><select style={sel2} value={v.prefix} onChange={e=>set('prefix',e.target.value)}><option value="">— None —</option>{ITEM_PREFIXES.map(p=><option key={p} value={p}>{p}</option>)}</select></FF>
       </div>
       <div style={row2}>
@@ -131,7 +131,7 @@ export function Items(){
  return(
   <>
    <div style={{display:'flex',gap:8,marginBottom:12}}>
-    <button className="p" onClick={startAdd}>+ Add Item</button>
+    {canAdd&&<button className="p" onClick={startAdd}>+ Add Item</button>}
    </div>
    <div className="table-wrap">
     <table><thead><tr><th>Name</th><th>HSN/SAC</th><th>Kind</th><th>Unit</th><th>Rate</th><th>GST%</th><th>Active</th><th>Actions</th></tr></thead>
@@ -145,8 +145,8 @@ export function Items(){
       <td>{i.gstRate!=null&&i.gstRate!==''?i.gstRate+'%':'—'}</td>
       <td><span style={{fontSize:11,padding:'2px 7px',borderRadius:10,background:i.isActive!==false?'#dcfce7':'#fee2e2',color:i.isActive!==false?'#166534':'#991b1b'}}>{i.isActive!==false?'Yes':'No'}</span></td>
       <td>
-       <button onClick={()=>startEdit(i)} style={{marginRight:4}}>Edit</button>
-       <button onClick={async()=>{if(confirm('Delete?')){await api('/items/'+i._id,'DELETE');R();}}}>Delete</button>
+       {canEdit&&<button onClick={()=>startEdit(i)} style={{marginRight:4}}>Edit</button>}
+       {canEdit&&<button onClick={async()=>{if(confirm('Delete?')){await api('/items/'+i._id,'DELETE');R();}}}>Delete</button>}
       </td>
      </tr>
     ))}</tbody>
@@ -242,7 +242,7 @@ function CustomerLedger({from,to}){
 
 function VendorBalance({from,to}){
  const[party,setParty]=useState(''),[search,setSearch]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
- const parties=useLoad('/parties?type=supplier');
+ const parties=useLoad('/parties');
  const load=()=>{setLoading(true);api(`/reports/vendor-balance?from=${from}&to=${to}&party=${party}`).then(d=>{setRows(d||[]);setLoading(false);}).catch(()=>{setRows([]);setLoading(false);});};
  useEffect(()=>{load();},[from,to,party]);
  const filtered=rows.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
@@ -262,7 +262,7 @@ function VendorBalance({from,to}){
 
 function VendorLedger({from,to}){
  const[party,setParty]=useState(''),[rows,setRows]=useState([]),[loading,setLoading]=useState(false);
- const parties=useLoad('/parties?type=supplier');
+ const parties=useLoad('/parties');
  const load=()=>{if(!party)return;setLoading(true);api(`/reports/vendor-ledger?party=${party}&from=${from}&to=${to}`).then(d=>{setRows(d);setLoading(false);}).catch(()=>setLoading(false));};
  useEffect(()=>{load();},[party,from,to]);
  const cols=[['date','Date'],['voucher','Voucher No'],['billNo','Bill No'],['particulars','Particulars'],['debit','Debit'],['credit','Credit'],['balance','Balance'],['remarks','Remarks']];
@@ -315,7 +315,11 @@ function StockLedger({from,to}){
 }
 
 export function Reports(){
- const[t,setT]=useState('trial'),[acc,setAcc]=useState(''),[party,setParty]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[d,setD]=useState(null),accs=useLoad('/accounts'),parties=useLoad('/parties');
+ const[t,setT]=useState(()=>new URLSearchParams(window.location.search).get('tab')||'trial'),[acc,setAcc]=useState(''),[party,setParty]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[d,setD]=useState(null),accs=useLoad('/accounts'),parties=useLoad('/parties');
+ useEffect(()=>{
+  const tab=new URLSearchParams(window.location.search).get('tab');
+  if(tab)setT(tab);
+ },[window.location.search]);
  const qs=`from=${from}&to=${to}&account=${acc}&party=${party}`;
  useEffect(()=>{
   const u={trial:'/reports/trial?',pl:'/reports/pl?',bs:'/reports/balance-sheet?',cashflow:'/reports/cashflow?',sales:'/reports/outstanding?kind=sales&',purchase:'/reports/outstanding?kind=purchase&',
@@ -595,6 +599,10 @@ function ListSalesInvoicesInner({contacts}){
 }
 return <ListSalesInvoicesInner contacts={contacts}/>;}
 
+function GSI_F({label,children}){
+ return <div style={{display:'flex',flexDirection:'column',gap:3,minWidth:0}}><span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>{label}</span>{children}</div>;
+}
+
 export function GenerateSalesInvoice(){
  const[mainTab,setMainTab]=useState('invoice');
  const[contacts,setContacts]=useState([]);
@@ -666,12 +674,7 @@ export function GenerateSalesInvoice(){
  // ── shared header-field style ────────────────────────────────
  const fld={padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,
   width:'100%',minWidth:0,boxSizing:'border-box',background:'#fff',height:36,outline:'none'};
- const F=({label,children})=>(
-  <div style={{display:'flex',flexDirection:'column',gap:3,minWidth:0}}>
-   <span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>{label}</span>
-   {children}
-  </div>
- );
+ const F=GSI_F;
 
  // ── CSS Grid column definition (single source of truth) ──────
  // Each token is the track size for that column.
@@ -952,7 +955,7 @@ export function SalesPO(){
  };
 
  const fld={padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,width:'100%',boxSizing:'border-box',background:'#fff',height:36,outline:'none'};
- const F=({label,children})=>(<div style={{display:'flex',flexDirection:'column',gap:3,minWidth:0}}><span style={{fontSize:11,color:'#6b7280',fontWeight:600}}>{label}</span>{children}</div>);
+ const F=GSI_F;
  const edInp={width:'100%',boxSizing:'border-box',height:32,padding:'0 7px',border:'1px solid #cbd5e1',borderRadius:5,fontSize:12,background:'#fff',outline:'none'};
  const calcCell={width:'100%',boxSizing:'border-box',height:32,padding:'0 7px',lineHeight:'32px',border:'1px solid #bae6fd',borderRadius:5,fontSize:12,background:'#f0f9ff',color:'#0369a1',fontWeight:600,textAlign:'right'};
 
@@ -1055,6 +1058,24 @@ export function SalesPO(){
 
 const TDS_SECTIONS=[{value:'194A',label:'194A – Interest',rate:10},{value:'194C',label:'194C – Contractor',rate:1},{value:'194D',label:'194D – Insurance',rate:5},{value:'194H',label:'194H – Commission',rate:5},{value:'194I',label:'194I – Rent',rate:10},{value:'194J',label:'194J – Professional/Technical',rate:10},{value:'194Q',label:'194Q – Purchase of Goods',rate:0.1},{value:'Other',label:'Other',rate:0}];
 
+const MSE_i2={width:'100%',padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,boxSizing:'border-box',background:'#fff',height:34};
+const MSE_hi={...MSE_i2,background:'#dcfce7',fontWeight:600};
+const MSE_yi={...MSE_i2,background:'#fef9c3',fontWeight:600};
+const MSE_g4={display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px',padding:'14px 16px'};
+const MSE_g8={display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:'10px 14px',padding:'14px 16px'};
+function MSE_F({label,children,span}){
+ return <div style={{display:'flex',flexDirection:'column',gap:3,gridColumn:span?`span ${span}`:undefined}}>
+  <label style={{fontSize:11,color:'#6b7280',fontWeight:600,whiteSpace:'nowrap'}}>{label}</label>
+  {children}
+ </div>;
+}
+function MSE_SH({bg,border,color,title,right}){
+ return <div style={{background:bg,borderBottom:`1px solid ${border}`,padding:'8px 16px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+  <span style={{fontWeight:700,fontSize:11,color,textTransform:'uppercase',letterSpacing:.7}}>{title}</span>
+  {right}
+ </div>;
+}
+
 function ManualSalesEntry({parties,banks,onSaved}){
  const today=new Date().toISOString().slice(0,10);
  const n=v=>+(v||0);
@@ -1063,9 +1084,11 @@ function ManualSalesEntry({parties,banks,onSaved}){
   tdsApplicable:false,tdsSection:'194J',tdsRate:10,tdsAmount:'',netReceivable:'',
   paymentStatus:'pending',file:null});
  const[err,setErr]=useState(''),[ok,setOk]=useState('');
+ const[savedList,setSavedList]=useState([]);
 
- const set=k=>e=>setV(prev=>{
+ const set=k=>e=>{
   const val=e.target.type==='file'?e.target.files[0]:e.target.type==='checkbox'?e.target.checked:e.target.value;
+  setV(prev=>{
   const next={...prev,[k]:val};
   // auto-calc qty*rate -> taxableAmount
   if(k==='qty'||k==='rate'){
@@ -1095,6 +1118,7 @@ function ManualSalesEntry({parties,banks,onSaved}){
   if(k==='tdsAmount'){next.netReceivable=+(n(next.taxableAmount)-n(val)).toFixed(2);}
   return next;
  });
+};
 
  const save=async e=>{
   e.preventDefault();setErr('');setOk('');
@@ -1126,29 +1150,22 @@ function ManualSalesEntry({parties,banks,onSaved}){
     if(v.file)tfd.append('file',v.file);
     await api('/tax/tds-collection','POST',tfd,true).catch(()=>{});
    }
+   const partyObj=parties?.find(p=>p._id===v.party);
+   setSavedList(prev=>[{
+    number:v.number,date:v.date,dueDate:v.dueDate,
+    customer:partyObj?.name||'',salesType:v.salesType,
+    taxableAmount:n(v.taxableAmount),cgst:n(v.cgst),sgst:n(v.sgst),igst:n(v.igst),
+    totalGst:n(v.totalGst),invoiceTotal:n(v.invoiceTotal),
+    gstStatus:v.paymentStatus,
+    tdsApplicable:v.tdsApplicable,tdsSection:v.tdsSection,tdsRate:n(v.tdsRate),
+    tdsAmount:n(v.tdsAmount),netReceivable:n(v.netReceivable),
+   },...prev]);
    setOk('Invoice saved! GST'+(v.tdsApplicable?' & TDS':'')+' records captured.');onSaved();
    setV(p=>({...p,number:'',description:'',qty:'',rate:'',taxableAmount:'',cgst:'',sgst:'',igst:'',totalGst:'',invoiceTotal:'',tdsAmount:'',netReceivable:'',file:null}));
   }catch(x){setErr(x.message);}
  };
 
- const i2={width:'100%',padding:'7px 10px',border:'1px solid #d1d5db',borderRadius:6,fontSize:13,boxSizing:'border-box',background:'#fff',height:34};
- const hi={...i2,background:'#dcfce7',fontWeight:600};
- const yi={...i2,background:'#fef9c3',fontWeight:600};
- const sec=(bg,border,color,title,extra)=>({bg,border,color,title,extra});
- const F=({label,children,span})=>(
-  <div style={{display:'flex',flexDirection:'column',gap:3,gridColumn:span?`span ${span}`:undefined}}>
-   <label style={{fontSize:11,color:'#6b7280',fontWeight:600,whiteSpace:'nowrap'}}>{label}</label>
-   {children}
-  </div>
- );
- const SH=({bg,border,color,title,right})=>(
-  <div style={{background:bg,borderBottom:`1px solid ${border}`,padding:'8px 16px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-   <span style={{fontWeight:700,fontSize:11,color,textTransform:'uppercase',letterSpacing:.7}}>{title}</span>
-   {right}
-  </div>
- );
- const g4={display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'10px 14px',padding:'14px 16px'};
- const g8={display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:'10px 14px',padding:'14px 16px'};
+ const i2=MSE_i2,hi=MSE_hi,yi=MSE_yi,F=MSE_F,SH=MSE_SH,g4=MSE_g4,g8=MSE_g8;
 
  return(
   <div style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:12,overflow:'hidden',boxShadow:'0 1px 6px rgba(0,0,0,.07)'}}>
@@ -1242,6 +1259,63 @@ function ManualSalesEntry({parties,banks,onSaved}){
     </div>
 
    </form>
+
+   {/* ── Saved Invoices Table ── */}
+   {savedList.length>0&&(
+    <div style={{marginTop:20,border:'1px solid #e2e8f0',borderRadius:10,overflow:'hidden'}}>
+     <div style={{background:'#f8fafc',borderBottom:'1px solid #e2e8f0',padding:'10px 16px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+      <span style={{fontWeight:700,fontSize:13,color:'#1e293b'}}>📋 Saved Invoices ({savedList.length})</span>
+      <button onClick={()=>setSavedList([])} style={{fontSize:11,padding:'3px 10px',borderRadius:5,border:'1px solid #d1d5db',background:'#fff',cursor:'pointer',color:'#6b7280'}}>Clear</button>
+     </div>
+     <div style={{overflowX:'auto'}}>
+      <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+       <thead>
+        <tr style={{background:'#f1f5f9',borderBottom:'2px solid #e2e8f0'}}>
+         {['Invoice No','Date','Due Date','Customer','Type','Taxable Amt','CGST','SGST','IGST','Total GST','Invoice Total','GST Status','TDS Section','TDS %','TDS Amt','Net Receivable'].map(h=>(
+          <th key={h} style={{padding:'8px 10px',textAlign:'left',fontWeight:700,color:'#475569',fontSize:11,textTransform:'uppercase',letterSpacing:.4,whiteSpace:'nowrap'}}>{h}</th>
+         ))}
+        </tr>
+       </thead>
+       <tbody>
+        {savedList.map((r,i)=>(
+         <tr key={i} style={{borderBottom:'1px solid #f1f5f9',background:i%2?'#fafafa':'#fff'}}>
+          <td style={{padding:'8px 10px',fontWeight:700,color:'#4f46e5',whiteSpace:'nowrap'}}>{r.number}</td>
+          <td style={{padding:'8px 10px',whiteSpace:'nowrap'}}>{r.date}</td>
+          <td style={{padding:'8px 10px',whiteSpace:'nowrap',color:'#64748b'}}>{r.dueDate||'—'}</td>
+          <td style={{padding:'8px 10px',maxWidth:160,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.customer||'—'}</td>
+          <td style={{padding:'8px 10px'}}><span style={{fontSize:10,padding:'2px 7px',borderRadius:10,background:'#dbeafe',color:'#1d4ed8'}}>{r.salesType}</span></td>
+          <td style={{padding:'8px 10px',textAlign:'right',fontWeight:600}}>{inr(r.taxableAmount)}</td>
+          <td style={{padding:'8px 10px',textAlign:'right'}}>{inr(r.cgst)}</td>
+          <td style={{padding:'8px 10px',textAlign:'right'}}>{inr(r.sgst)}</td>
+          <td style={{padding:'8px 10px',textAlign:'right'}}>{inr(r.igst)}</td>
+          <td style={{padding:'8px 10px',textAlign:'right',fontWeight:600,color:'#0891b2'}}>{inr(r.totalGst)}</td>
+          <td style={{padding:'8px 10px',textAlign:'right',fontWeight:700,color:'#4f46e5'}}>{inr(r.invoiceTotal)}</td>
+          <td style={{padding:'8px 10px'}}><span style={{fontSize:10,padding:'2px 7px',borderRadius:10,background:r.gstStatus==='received'?'#dcfce7':'#fef3c7',color:r.gstStatus==='received'?'#166534':'#92400e'}}>{r.gstStatus}</span></td>
+          <td style={{padding:'8px 10px',color:'#64748b'}}>{r.tdsApplicable?r.tdsSection:'—'}</td>
+          <td style={{padding:'8px 10px',textAlign:'right'}}>{r.tdsApplicable?r.tdsRate+'%':'—'}</td>
+          <td style={{padding:'8px 10px',textAlign:'right',color:'#dc2626',fontWeight:600}}>{r.tdsApplicable?inr(r.tdsAmount):'—'}</td>
+          <td style={{padding:'8px 10px',textAlign:'right',fontWeight:700,color:'#16a34a'}}>{r.tdsApplicable?inr(r.netReceivable):'—'}</td>
+         </tr>
+        ))}
+       </tbody>
+       <tfoot>
+        <tr style={{background:'#f8fafc',borderTop:'2px solid #e2e8f0',fontWeight:700}}>
+         <td colSpan={5} style={{padding:'8px 10px',fontSize:12,color:'#374151'}}>TOTAL ({savedList.length})</td>
+         <td style={{padding:'8px 10px',textAlign:'right'}}>{inr(savedList.reduce((t,r)=>t+r.taxableAmount,0))}</td>
+         <td style={{padding:'8px 10px',textAlign:'right'}}>{inr(savedList.reduce((t,r)=>t+r.cgst,0))}</td>
+         <td style={{padding:'8px 10px',textAlign:'right'}}>{inr(savedList.reduce((t,r)=>t+r.sgst,0))}</td>
+         <td style={{padding:'8px 10px',textAlign:'right'}}>{inr(savedList.reduce((t,r)=>t+r.igst,0))}</td>
+         <td style={{padding:'8px 10px',textAlign:'right',color:'#0891b2'}}>{inr(savedList.reduce((t,r)=>t+r.totalGst,0))}</td>
+         <td style={{padding:'8px 10px',textAlign:'right',color:'#4f46e5'}}>{inr(savedList.reduce((t,r)=>t+r.invoiceTotal,0))}</td>
+         <td colSpan={3}/>
+         <td style={{padding:'8px 10px',textAlign:'right',color:'#dc2626'}}>{inr(savedList.reduce((t,r)=>t+r.tdsAmount,0))}</td>
+         <td style={{padding:'8px 10px',textAlign:'right',color:'#16a34a'}}>{inr(savedList.reduce((t,r)=>t+r.netReceivable,0))}</td>
+        </tr>
+       </tfoot>
+      </table>
+     </div>
+    </div>
+   )}
   </div>
  );
 }

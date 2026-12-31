@@ -1,146 +1,190 @@
-import React,{useState} from 'react';
+import React,{useState,useEffect} from 'react';
 import {api} from './ui.jsx';
 import './style.css';
+import LandingPage from './LandingPage.jsx';
 
-const FEATURES=[
-  {icon:'📒',text:'Double-entry accounting engine'},
-  {icon:'🧾',text:'GST-ready invoicing & purchases'},
-  {icon:'📈',text:'Real-time P&L and balance sheet'},
-  {icon:'🏦',text:'Bank reconciliation & cash flow'},
-  {icon:'🔒',text:'Company-wise data isolation'},
+const CO_CONFIGS=[
+  {
+    slug:'pampa',
+    name:'Pampa Logistics & Services – Main (Super Admin)',
+    title:'Pampa Logistics & Services – Main',
+    hint:'admin@demo.com  /  Admin@123',
+    isSuperAdmin:true,
+  },
+  {
+    slug:'may',
+    name:'MAY Logistics',
+    title:'MAY Logistics',
+    hint:'mayadmin@demo.com  /  May@123',
+    isSuperAdmin:false,
+  },
+  {
+    slug:'mypharma',
+    name:'MY Pharma',
+    title:'MY Pharma',
+    hint:'pharmaadmin@demo.com  /  Pharma@123',
+    isSuperAdmin:false,
+  },
+  {
+    slug:'zydus',
+    name:'Zydus Life Sciences Ltd & Zydus Healthcare Ltd',
+    title:'Zydus Life Sciences Ltd & Zydus Healthcare Ltd',
+    hint:'zydus@demo.com  /  Zydus@123',
+    isSuperAdmin:false,
+  },
+  {
+    slug:'zenex',
+    name:'Zenex Animal Health India Pvt Ltd',
+    title:'Zenex Animal Health India Pvt Ltd',
+    hint:'zenex@demo.com  /  Zenex@123',
+    isSuperAdmin:false,
+  },
+  {
+    slug:'bluecross',
+    name:'Bluecross Laboratories Pvt Ltd',
+    title:'Bluecross Laboratories Pvt Ltd',
+    hint:'bluecross@demo.com  /  Bluecross@123',
+    isSuperAdmin:false,
+  },
 ];
 
-const CO_COLORS={
-  pampa:{grad:'linear-gradient(145deg,#292477 0%,#3730a3 50%,#5146D8 100%)',accent:'#7568EB'},
-  may:{grad:'linear-gradient(145deg,#1e3a5f 0%,#1d4ed8 60%,#3b82f6 100%)',accent:'#60a5fa'},
-  mypharma:{grad:'linear-gradient(145deg,#4a1d96 0%,#6d28d9 60%,#8b5cf6 100%)',accent:'#c4b5fd'},
-};
-
-export default function CompanyLogin({company,onBack,done}){
-  const[v,setV]=useState({email:company.email,password:''});
+export default function CompanyLogin({done}){
+  const[selectedCo,setSelectedCo]=useState(null);
+  const[selIdx,setSelIdx]=useState(0);
+  const[v,setV]=useState({email:'',password:''});
   const[err,setErr]=useState('');
   const[loading,setLoading]=useState(false);
   const[showPw,setShowPw]=useState(false);
 
-  const colors=CO_COLORS[company.slug]||CO_COLORS.pampa;
+  useEffect(()=>{
+    if(selectedCo){
+      window.history.pushState({page:'login'},'')
+      const onPop=()=>setSelectedCo(null);
+      window.addEventListener('popstate',onPop);
+      return()=>window.removeEventListener('popstate',onPop);
+    }
+  },[selectedCo]);
+
+  if(!selectedCo) return <LandingPage onSelect={co=>{
+    const idx=CO_CONFIGS.findIndex(c=>c.slug===co.slug);
+    setSelIdx(idx>=0?idx:0);
+    setSelectedCo(co);
+  }}/>;
+
+  const co=CO_CONFIGS[selIdx];
+
+  const handleCoChange=e=>{
+    setSelIdx(+e.target.value);
+    setV({email:'',password:''});
+    setErr('');
+  };
 
   const submit=async e=>{
     e.preventDefault();setErr('');setLoading(true);
     try{
-      const d=await api('/login','POST',v);
+      const d=await api('/login','POST',{email:v.email.trim().toLowerCase(),password:v.password});
       localStorage.token=d.token;
-      localStorage.user=JSON.stringify(d.user);
+      localStorage.user=JSON.stringify({...d.user,selectedCompany:co.slug,isSuperAdmin:co.isSuperAdmin});
       done();
     }catch(e){setErr(e.message||'Invalid credentials');}
     finally{setLoading(false);}
   };
 
   return(
-    <div style={{minHeight:'100vh',display:'flex',alignItems:'stretch',background:'#f0f2f8'}}>
-      {/* Left panel */}
-      <div style={{flex:'0 0 45%',background:colors.grad,display:'flex',flexDirection:'column',justifyContent:'center',padding:'60px 48px',color:'#fff',position:'relative',overflow:'hidden'}}>
-        {/* Decorative circles */}
-        <div style={{position:'absolute',top:-100,right:-100,width:400,height:400,borderRadius:'50%',background:'rgba(255,255,255,.04)',pointerEvents:'none'}}/>
-        <div style={{position:'absolute',bottom:-80,left:-80,width:300,height:300,borderRadius:'50%',background:'rgba(255,255,255,.04)',pointerEvents:'none'}}/>
-        <div style={{position:'absolute',top:'40%',left:-60,width:200,height:200,borderRadius:'50%',background:'rgba(255,255,255,.03)',pointerEvents:'none'}}/>
-
-        <div style={{position:'relative',zIndex:1}}>
-          {/* Brand */}
-          <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:40}}>
-            <div style={{width:44,height:44,borderRadius:12,background:'rgba(255,255,255,.15)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:22,border:'1px solid rgba(255,255,255,.2)'}}>📒</div>
-            <span style={{fontSize:22,fontWeight:800,letterSpacing:'-.3px'}}>AccountPro</span>
-          </div>
-
-          {/* Illustration */}
-          <svg viewBox="0 0 320 200" fill="none" xmlns="http://www.w3.org/2000/svg" style={{width:'100%',maxWidth:320,marginBottom:36,opacity:.9}}>
-            <rect x="20" y="30" width="280" height="160" rx="12" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.2)" strokeWidth="1"/>
-            <rect x="32" y="42" width="256" height="12" rx="4" fill="rgba(255,255,255,.15)"/>
-            <rect x="32" y="62" width="80" height="60" rx="8" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.15)" strokeWidth="1"/>
-            <rect x="40" y="70" width="50" height="6" rx="3" fill="rgba(255,255,255,.4)"/>
-            <rect x="40" y="82" width="60" height="10" rx="4" fill="rgba(255,255,255,.7)"/>
-            <rect x="40" y="98" width="40" height="6" rx="3" fill="rgba(255,255,255,.3)"/>
-            <rect x="124" y="62" width="80" height="60" rx="8" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.15)" strokeWidth="1"/>
-            <rect x="132" y="70" width="50" height="6" rx="3" fill="rgba(255,255,255,.4)"/>
-            <rect x="132" y="82" width="60" height="10" rx="4" fill="rgba(255,255,255,.7)"/>
-            <rect x="132" y="98" width="40" height="6" rx="3" fill="rgba(255,255,255,.3)"/>
-            <rect x="216" y="62" width="80" height="60" rx="8" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.15)" strokeWidth="1"/>
-            <rect x="224" y="70" width="50" height="6" rx="3" fill="rgba(255,255,255,.4)"/>
-            <rect x="224" y="82" width="60" height="10" rx="4" fill="rgba(255,255,255,.7)"/>
-            <rect x="224" y="98" width="40" height="6" rx="3" fill="rgba(255,255,255,.3)"/>
-            <rect x="32" y="136" width="256" height="8" rx="4" fill="rgba(255,255,255,.1)"/>
-            <rect x="32" y="150" width="180" height="8" rx="4" fill="rgba(255,255,255,.08)"/>
-          </svg>
-
-          <h2 style={{fontSize:26,fontWeight:800,marginBottom:10,letterSpacing:'-.3px'}}>Complete Financial Management</h2>
-          <p style={{fontSize:14,color:'rgba(255,255,255,.7)',lineHeight:1.7,marginBottom:32,maxWidth:340}}>Access your dedicated accounting workspace with full financial control and real-time insights.</p>
-
-          <ul style={{listStyle:'none',display:'flex',flexDirection:'column',gap:12}}>
-            {FEATURES.map(f=>(
-              <li key={f.text} style={{display:'flex',alignItems:'center',gap:12,fontSize:14,color:'rgba(255,255,255,.85)'}}>
-                <span style={{width:28,height:28,borderRadius:8,background:'rgba(255,255,255,.12)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,flexShrink:0}}>{f.icon}</span>
-                {f.text}
+    <div className="login-wrap">
+      <div className="login-panel">
+        {/* Left brand panel */}
+        <div className="login-brand">
+          <div className="login-brand-icon">📒</div>
+          <div className="login-brand-name">{co.title}</div>
+          <p className="login-brand-tagline">Complete financial management platform for modern businesses.</p>
+          <ul className="login-features">
+            {['Double-entry accounting engine','GST-ready invoicing & purchases','Real-time P&L and balance sheet','Bank reconciliation & cash flow','Company-wise data isolation'].map(f=>(
+              <li key={f}>
+                <span style={{width:24,height:24,borderRadius:6,background:'rgba(255,255,255,.15)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:13,flexShrink:0}}>✓</span>
+                {f}
               </li>
             ))}
           </ul>
         </div>
-      </div>
 
-      {/* Right form panel */}
-      <div className="co-login-form-side">
-        <div className="co-login-inner">
-          {/* Logo */}
-          <div style={{width:48,height:48,borderRadius:14,background:'linear-gradient(135deg,#5146D8,#7568EB)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:24,marginBottom:28,boxShadow:'0 6px 20px rgba(81,70,216,.3)'}}>📒</div>
-
-          {/* Company badge */}
-          <div style={{display:'inline-flex',alignItems:'center',gap:8,background:'linear-gradient(135deg,#ede9fe,#dcd9ff)',color:'#3730a3',borderRadius:20,padding:'6px 16px',fontSize:13,fontWeight:600,marginBottom:20,border:'1px solid #c4b5fd'}}>
-            <span style={{width:8,height:8,borderRadius:'50%',background:colors.accent,display:'inline-block'}}/>
-            {company.name}
-          </div>
-
-          <h2 style={{fontSize:28,fontWeight:800,color:'#1e293b',letterSpacing:'-.5px',marginBottom:6}}>Welcome to {company.name}</h2>
-          <p style={{fontSize:14,color:'#64748b',marginBottom:28,lineHeight:1.6}}>Sign in to access your dedicated accounting workspace.</p>
-
-          {err&&(
-            <div style={{display:'flex',alignItems:'center',gap:8,background:'#fef2f2',border:'1px solid #fecaca',color:'#b91c1c',borderRadius:10,padding:'11px 14px',fontSize:13,marginBottom:16}}>
-              ⚠️ {err}
-            </div>
-          )}
-
-          <form onSubmit={submit}>
-            <div>
-              <label style={{display:'block',fontSize:13,fontWeight:600,color:'#1e293b',marginBottom:6}}>Email address</label>
-              <input type="email" placeholder="you@company.com" value={v.email} required
-                style={{borderColor:'#e2e6f0'}}
-                onChange={e=>setV({...v,email:e.target.value})}
-                onFocus={e=>{e.target.style.borderColor='#5146D8';e.target.style.boxShadow='0 0 0 4px rgba(81,70,216,.1)'}}
-                onBlur={e=>{e.target.style.borderColor='#e2e6f0';e.target.style.boxShadow='none'}}/>
-            </div>
-            <div>
-              <label style={{display:'block',fontSize:13,fontWeight:600,color:'#1e293b',marginBottom:6}}>Password</label>
-              <div style={{position:'relative'}}>
-                <input type={showPw?'text':'password'} placeholder="Enter your password" value={v.password} required
-                  style={{borderColor:'#e2e6f0'}}
-                  onChange={e=>setV({...v,password:e.target.value})}
-                  onFocus={e=>{e.target.style.borderColor='#5146D8';e.target.style.boxShadow='0 0 0 4px rgba(81,70,216,.1)'}}
-                  onBlur={e=>{e.target.style.borderColor='#e2e6f0';e.target.style.boxShadow='none'}}/>
-                <button type="button" onClick={()=>setShowPw(p=>!p)}
-                  style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',background:'none',border:'none',cursor:'pointer',fontSize:16,color:'#94a3b8',padding:'4px'}}>
-                  {showPw?'🙈':'👁️'}
-                </button>
-              </div>
-            </div>
-            <button type="submit" disabled={loading}
-              style={{fontSize:15,fontWeight:700,borderRadius:10,border:'none',background:'linear-gradient(135deg,#5146D8,#7568EB)',color:'#fff',cursor:loading?'not-allowed':'pointer',opacity:loading?.7:1,boxShadow:'0 4px 16px rgba(81,70,216,.3)',letterSpacing:'.2px'}}>
-              {loading?'Signing in…':'Sign In →'}
+        {/* Right form panel */}
+        <div className="login-form-side">
+          <div className="login-box">
+            <button type="button" onClick={()=>setSelectedCo(null)}
+              style={{display:'flex',alignItems:'center',gap:6,background:'none',border:'none',color:'#94a3b8',fontSize:13,cursor:'pointer',marginBottom:16,padding:0}}>
+              ← Back to Home
             </button>
-          </form>
+            <div className="login-logo-sm">📒</div>
+            <h2>Welcome to {co.title}</h2>
+            <p className="login-sub">Sign in to access your dedicated accounting workspace.</p>
 
-          <button onClick={onBack} className="co-login-back"
-            style={{background:'none',border:'1.5px solid #e2e6f0',color:'#64748b',borderRadius:10,fontSize:13,fontWeight:500,cursor:'pointer',textAlign:'center',transition:'all .15s'}}
-            onMouseEnter={e=>{e.currentTarget.style.borderColor='#5146D8';e.currentTarget.style.color='#5146D8'}}
-            onMouseLeave={e=>{e.currentTarget.style.borderColor='#e2e6f0';e.currentTarget.style.color='#64748b'}}>
-            ← Back to Company Selection
-          </button>
+            {err&&(
+              <div className="login-err">⚠️ {err}</div>
+            )}
+
+            <form onSubmit={submit}>
+              {/* Company dropdown — only show when multiple companies available */}
+              {CO_CONFIGS.length>1&&selectedCo?.slug==='pampa'&&(
+              <div className="login-field">
+                <label>Select Company / Login Type</label>
+                <div style={{position:'relative'}}>
+                  <select
+                    value={selIdx}
+                    onChange={handleCoChange}
+                    className="co-dropdown"
+                  >
+                    {CO_CONFIGS.map((c,i)=>(
+                      c.slug!=='may'&&c.slug!=='mypharma'
+                        ?<option key={c.slug} value={i}>{c.name}</option>
+                        :null
+                    ))}
+                  </select>
+                  <span className="co-dropdown-arrow">▼</span>
+                </div>
+              </div>
+              )}
+
+              {/* Email */}
+              <div className="login-field">
+                <label>Email address</label>
+                <input
+                  type="email"
+                  placeholder="Enter email address"
+                  value={v.email}
+                  required
+                  onChange={e=>setV({...v,email:e.target.value})}
+                />
+              </div>
+
+              {/* Password */}
+              <div className="login-field">
+                <label>Password</label>
+                <div style={{position:'relative'}}>
+                  <input
+                    type={showPw?'text':'password'}
+                    placeholder="Enter your password"
+                    value={v.password}
+                    required
+                    style={{paddingRight:44}}
+                    onChange={e=>setV({...v,password:e.target.value})}
+                  />
+                  <button type="button" onClick={()=>setShowPw(p=>!p)}
+                    style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',background:'none',border:'none',cursor:'pointer',fontSize:16,color:'#94a3b8',padding:'4px'}}>
+                    {showPw?'🙈':'👁️'}
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" className="p" disabled={loading}>
+                {loading?'Signing in…':'Sign In →'}
+              </button>
+            </form>
+
+            <div className="login-hint" style={{marginTop:16,fontSize:12,color:'#94a3b8',textAlign:'center'}}>
+              🔑 {co.hint}
+            </div>
+          </div>
         </div>
       </div>
     </div>

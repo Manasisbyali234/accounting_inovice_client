@@ -253,6 +253,8 @@ function GstEntryForm({mode,configs,onSave,onClose,initial}){
   const[selCompany,setSelCompany]=useState('');
   const[fillMode,setFillMode]=useState('auto'); // 'auto' | 'manual'
   const[manualCompanyName,setManualCompanyName]=useState('');
+  const[parties,setParties]=useState([]);
+  useEffect(()=>{api('/parties').then(setParties).catch(()=>{})},[]);
 
   // when company selected, auto-fill rates
   const applyCompany=cfg=>{
@@ -276,8 +278,9 @@ function GstEntryForm({mode,configs,onSave,onClose,initial}){
     }));
   };
 
-  const set=k=>e=>setV(prev=>{
+  const set=k=>e=>{
     const val=e.target.type==='file'?e.target.files[0]:e.target.value;
+    setV(prev=>{
     const next={...prev,[k]:val};
     // auto-recalc when taxable changes
     if(k==='taxableAmount'){
@@ -299,6 +302,7 @@ function GstEntryForm({mode,configs,onSave,onClose,initial}){
     }
     return next;
   });
+  };
 
   const save=async()=>{
     setErr('');
@@ -342,8 +346,18 @@ function GstEntryForm({mode,configs,onSave,onClose,initial}){
         <Field label="Invoice Number"><input value={v.invoiceNumber} onChange={set('invoiceNumber')} style={{width:'100%'}} placeholder="INV-001"/></Field>
         <Field label="Invoice Date"><input type="date" value={v.invoiceDate} onChange={set('invoiceDate')} style={{width:'100%'}}/></Field>
         {isRec
-          ?<Field label="Customer Name"><input value={v.customerName} onChange={set('customerName')} style={{width:'100%'}} placeholder="Customer name"/></Field>
-          :<Field label="Supplier Name"><input value={v.supplierName} onChange={set('supplierName')} style={{width:'100%'}} placeholder="Supplier name"/></Field>
+          ?<Field label="Customer Name">
+            <select value={v.customerName} onChange={e=>{const p=parties.find(x=>x.name===e.target.value);setV(prev=>({...prev,customerName:e.target.value,gstin:p?.gstin||prev.gstin}));}} style={{width:'100%'}}>
+              <option value="">Select or type below</option>
+              {parties.map(p=><option key={p._id} value={p.name}>{p.name}</option>)}
+            </select>
+           </Field>
+          :<Field label="Supplier Name">
+            <select value={v.supplierName} onChange={e=>{const p=parties.find(x=>x.name===e.target.value);setV(prev=>({...prev,supplierName:e.target.value,supplierGstin:p?.gstin||prev.supplierGstin}));}} style={{width:'100%'}}>
+              <option value="">Select or type below</option>
+              {parties.map(p=><option key={p._id} value={p.name}>{p.name}</option>)}
+            </select>
+           </Field>
         }
         {isRec
           ?<Field label="Customer GSTIN"><input value={v.gstin} onChange={set('gstin')} style={{width:'100%'}} placeholder="22AAAAA0000A1Z5"/></Field>
@@ -396,6 +410,8 @@ function TdsEntryForm({mode,configs,onSave,onClose,initial}){
   const[companyTdsSections,setCompanyTdsSections]=useState([]);
   const[fillMode,setFillMode]=useState('auto'); // 'auto' | 'manual'
   const[manualCompanyName,setManualCompanyName]=useState('');
+  const[parties,setParties]=useState([]);
+  useEffect(()=>{api('/parties').then(setParties).catch(()=>{})},[]);
 
   const applyCompany=cfg=>{
     if(!cfg)return;
@@ -418,8 +434,9 @@ function TdsEntryForm({mode,configs,onSave,onClose,initial}){
     }
   };
 
-  const set=k=>e=>setV(prev=>{
+  const set=k=>e=>{
     const val=e.target.type==='file'?e.target.files[0]:e.target.value;
+    setV(prev=>{
     const next={...prev,[k]:val};
     if(k==='tdsSection'){
       // find rate from company sections or default list
@@ -447,6 +464,7 @@ function TdsEntryForm({mode,configs,onSave,onClose,initial}){
     }
     return next;
   });
+  };
 
   const save=async()=>{
     setErr('');
@@ -496,8 +514,18 @@ function TdsEntryForm({mode,configs,onSave,onClose,initial}){
         <Field label="Invoice Number"><input value={v.invoiceNumber} onChange={set('invoiceNumber')} style={{width:'100%'}} placeholder="INV-001"/></Field>
         <Field label="Invoice Date"><input type="date" value={v.invoiceDate} onChange={set('invoiceDate')} style={{width:'100%'}}/></Field>
         {isColl
-          ?<Field label="Customer Name"><input value={v.customerName} onChange={set('customerName')} style={{width:'100%'}}/></Field>
-          :<Field label="Supplier Name"><input value={v.supplierName} onChange={set('supplierName')} style={{width:'100%'}}/></Field>
+          ?<Field label="Customer Name">
+            <select value={v.customerName} onChange={e=>{const p=parties.find(x=>x.name===e.target.value);setV(prev=>({...prev,customerName:e.target.value,pan:p?.pan||prev.pan}));}} style={{width:'100%'}}>
+              <option value="">Select customer</option>
+              {parties.map(p=><option key={p._id} value={p.name}>{p.name}</option>)}
+            </select>
+           </Field>
+          :<Field label="Supplier Name">
+            <select value={v.supplierName} onChange={e=>{const p=parties.find(x=>x.name===e.target.value);setV(prev=>({...prev,supplierName:e.target.value,pan:p?.pan||prev.pan}));}} style={{width:'100%'}}>
+              <option value="">Select supplier</option>
+              {parties.map(p=><option key={p._id} value={p.name}>{p.name}</option>)}
+            </select>
+           </Field>
         }
         <Field label="PAN Number"><input value={v.pan} onChange={set('pan')} style={{width:'100%'}} placeholder="AAAAA0000A"/></Field>
         <Field label="TDS Section">

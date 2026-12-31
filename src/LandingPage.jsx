@@ -291,8 +291,8 @@ export default function LandingPage({onSelect}){
                   ))}
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',marginTop:6}}>
-                  {['J','F','M','A','M','J','J','A','S','O','N','D'].map(m=>(
-                    <span key={m} style={{fontSize:10,color:'rgba(220,217,255,.5)',flex:1,textAlign:'center'}}>{m}</span>
+                  {['J','F','M','A','M','J','J','A','S','O','N','D'].map((m,i)=>(
+                    <span key={i} style={{fontSize:10,color:'rgba(220,217,255,.5)',flex:1,textAlign:'center'}}>{m}</span>
                   ))}
                 </div>
               </div>

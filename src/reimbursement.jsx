@@ -270,6 +270,20 @@ thead th{background:#1e3a5f;color:#fff;font-size:10px;white-space:nowrap}
 
 const emptyForm={companyName:'',vendorName:'',vendorAddress:'',gstin:'',contactNumber:'',referenceNumber:'',billingPeriod:'',description:'',department:''};
 
+function RmbFld({label,fieldKey,type,opts,value,onChange}){
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:2,flex:1,minWidth:180}}>
+      <label style={{fontSize:11,fontWeight:600,color:'#374151'}}>{label}</label>
+      {opts
+        ?<select value={value} onChange={e=>onChange(e.target.value)} style={{padding:'5px 8px',border:'1px solid #d1d5db',borderRadius:4,fontSize:13}}>
+            <option value="">Select…</option>{opts.map(o=><option key={o}>{o}</option>)}
+          </select>
+        :<input type={type} value={value} onChange={e=>onChange(e.target.value)} style={{padding:'5px 8px',border:'1px solid #d1d5db',borderRadius:4,fontSize:13}}/>
+      }
+    </div>
+  );
+}
+
 export function ReimbursementBill(){
   const[view,setView]=useState('list');
   const[bills,setBills]=useState([]);
@@ -296,15 +310,7 @@ export function ReimbursementBill(){
   };
 
   const fld=(k,label,type='text',opts=null)=>(
-    <div style={{display:'flex',flexDirection:'column',gap:2,flex:1,minWidth:180}}>
-      <label style={{fontSize:11,fontWeight:600,color:'#374151'}}>{label}</label>
-      {opts
-        ?<select value={form[k]||''} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))} style={{padding:'5px 8px',border:'1px solid #d1d5db',borderRadius:4,fontSize:13}}>
-            <option value="">Select…</option>{opts.map(o=><option key={o}>{o}</option>)}
-          </select>
-        :<input type={type} value={form[k]||''} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))} style={{padding:'5px 8px',border:'1px solid #d1d5db',borderRadius:4,fontSize:13}}/>
-      }
-    </div>
+    <RmbFld label={label} fieldKey={k} type={type} opts={opts} value={form[k]||''} onChange={v=>setForm(f=>({...f,[k]:v}))}/>
   );
 
   const sub=rows.reduce((t,r)=>t+r.amount,0);
